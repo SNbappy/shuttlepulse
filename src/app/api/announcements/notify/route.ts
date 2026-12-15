@@ -8,8 +8,6 @@ interface NotifyRequestBody {
   options?: string[];
   closesAt?: string;
   createdBy?: string;
-  testAdminOnly?: boolean;
-  adminEmail?: string;
 }
 
 interface DbUserRow {
@@ -95,50 +93,39 @@ export async function POST(req: Request) {
       ? `${siteUrl}/announcements?id=${encodeURIComponent(announcementId)}`
       : `${siteUrl}/announcements`;
 
-    // Resolve recipients server-side from Supabase sp_users
-    let recipients: Array<{ email: string; name: string }> = [];
+    // Resolve all active club member recipients server-side from Supabase sp_users
+    const recipients: Array<{ email: string; name: string }> = [];
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
+    const supabaseAnonKey =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
 
-    if (payload.testAdminOnly) {
-      const candidateEmail =
-        payload.adminEmail &&
-        payload.adminEmail.includes("@") &&
-        !payload.adminEmail.toLowerCase().endsWith("@shuttlepulse.com")
-          ? payload.adminEmail.trim().toLowerCase()
-          : senderEmail;
-      recipients = [{ email: candidateEmail, name: "Club Admin (Test)" }];
-    } else {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
-      const supabaseAnonKey =
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
+    if (supabaseUrl && supabaseAnonKey) {
+      const usersRes = await fetch(
+        `${supabaseUrl}/rest/v1/sp_users?select=id,name,email,role`,
+        {
+          method: "GET",
+          headers: {
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`,
+          },
+          cache: "no-store",
+        }
+      );
 
-      if (supabaseUrl && supabaseAnonKey) {
-        const usersRes = await fetch(
-          `${supabaseUrl}/rest/v1/sp_users?select=id,name,email,role`,
-          {
-            method: "GET",
-            headers: {
-              apikey: supabaseAnonKey,
-              Authorization: `Bearer ${supabaseAnonKey}`,
-            },
-            cache: "no-store",
+      if (usersRes.ok) {
+        const rows = (await usersRes.json()) as DbUserRow[];
+        const seen = new Set<string>();
+        for (const row of rows) {
+          if (row.role !== "member") continue;
+          const cleanEmail = (row.email || "").trim().toLowerCase();
+          if (!cleanEmail || !cleanEmail.includes("@") || seen.has(cleanEmail)) {
+            continue;
           }
-        );
-
-        if (usersRes.ok) {
-          const rows = (await usersRes.json()) as DbUserRow[];
-          const seen = new Set<string>();
-          for (const row of rows) {
-            if (row.role !== "member") continue;
-            const cleanEmail = (row.email || "").trim().toLowerCase();
-            if (!cleanEmail || !cleanEmail.includes("@") || seen.has(cleanEmail)) {
-              continue;
-            }
-            seen.add(cleanEmail);
-            recipients.push({
-              email: cleanEmail,
-              name: (row.name || "Club Member").trim(),
-            });
-          }
+          seen.add(cleanEmail);
+          recipients.push({
+            email: cleanEmail,
+            name: (row.name || "Club Member").trim(),
+          });
         }
       }
     }
@@ -247,6 +234,7 @@ export async function POST(req: Request) {
     // Send individually in batches of 5 so member email addresses remain private
     let sentCount = 0;
     let failedCount = 0;
+    let firstError = "";
     const CHUNK_SIZE = 5;
 
     for (let i = 0; i < recipients.length; i += CHUNK_SIZE) {
@@ -270,6 +258,14 @@ export async function POST(req: Request) {
             });
             if (!res.ok) {
               const errText = await res.text().catch(() => "");
+              if (!firstError) {
+                try {
+                  const parsed = JSON.parse(errText);
+                  firstError = parsed?.message || parsed?.code || errText;
+                } catch {
+                  firstError = errText;
+                }
+              }
               console.warn(
                 `Brevo announcement email failed for ${recipient.email}:`,
                 errText
@@ -278,6 +274,9 @@ export async function POST(req: Request) {
             }
             return true;
           } catch (err) {
+            if (!firstError && err instanceof Error) {
+              firstError = err.message;
+            }
             console.warn(
               `Brevo announcement email exception for ${recipient.email}:`,
               err
@@ -293,15 +292,16 @@ export async function POST(req: Request) {
       }
     }
 
-    const message = payload.testAdminOnly
-      ? sentCount > 0
-        ? `Test email sent to ${recipients[0].email}.`
-        : "Test email failed to send via Brevo."
-      : failedCount === 0
-      ? `Email sent to all ${sentCount} club ${
-          sentCount === 1 ? "member" : "members"
-        }.`
-      : `Email sent to ${sentCount}/${recipients.length} members (${failedCount} failed).`;
+    const message =
+      failedCount === 0
+        ? `Email sent to all ${sentCount} club ${
+            sentCount === 1 ? "member" : "members"
+          }.`
+        : sentCount > 0
+        ? `Email sent to ${sentCount}/${recipients.length} members (${failedCount} failed).`
+        : `Email delivery failed for all ${recipients.length} members${
+            firstError ? `: ${firstError}` : "."
+          }`;
 
     return NextResponse.json({
       success: sentCount > 0,

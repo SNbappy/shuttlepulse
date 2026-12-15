@@ -95,8 +95,6 @@ function AnnouncementsContent() {
   const [allowMultiple, setAllowMultiple] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [closesAt, setClosesAt] = useState("");
-  const [sendEmail, setSendEmail] = useState(true);
-  const [testEmailToAdminOnly, setTestEmailToAdminOnly] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Multi-select draft selections per poll id
@@ -147,8 +145,6 @@ function AnnouncementsContent() {
     setAllowMultiple(false);
     setIsPinned(false);
     setClosesAt("");
-    setSendEmail(true);
-    setTestEmailToAdminOnly(false);
   };
 
   const handleOpenCreate = (type: AnnouncementType = "notice") => {
@@ -196,8 +192,6 @@ function AnnouncementsContent() {
           postType === "poll" && closesAt
             ? new Date(closesAt).toISOString()
             : undefined,
-        sendEmail,
-        testEmailToAdminOnly: sendEmail && testEmailToAdminOnly,
       });
 
       setFeedback({
@@ -811,26 +805,29 @@ function AnnouncementsContent() {
 
           {/* Poll Options Builder */}
           {postType === "poll" && (
-            <div className="space-y-2.5 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-indigo-950">
+            <div className="w-full min-w-0 space-y-2.5 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3 sm:p-3.5 overflow-hidden">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-indigo-950 truncate">
                   Poll Options ({pollOptions.length}/10)
                 </label>
                 {pollOptions.length < 10 && (
                   <button
                     type="button"
                     onClick={handleAddOption}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50"
+                    className="shrink-0 whitespace-nowrap inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-white border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 active:scale-95 transition"
                   >
                     <Plus className="h-3 w-3" /> Add Option
                   </button>
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2 w-full min-w-0">
                 {pollOptions.map((opt, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 font-mono text-xs font-bold text-indigo-800">
+                  <div
+                    key={idx}
+                    className="flex w-full min-w-0 items-center gap-2"
+                  >
+                    <span className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 font-mono text-xs font-bold text-indigo-800">
                       {idx + 1}
                     </span>
                     <input
@@ -839,14 +836,14 @@ function AnnouncementsContent() {
                       value={opt}
                       onChange={(e) => handleOptionChange(idx, e.target.value)}
                       placeholder={`Option ${idx + 1}`}
-                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
+                      className="min-w-0 flex-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
                     />
                     {pollOptions.length > 2 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveOption(idx)}
                         aria-label={`Remove option ${idx + 1}`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-500 hover:bg-rose-50"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-500 hover:bg-rose-50 active:scale-90 transition"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -855,18 +852,29 @@ function AnnouncementsContent() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-indigo-100">
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              {pollOptions.length < 10 && (
+                <button
+                  type="button"
+                  onClick={handleAddOption}
+                  className="flex w-full min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-white/80 py-2 text-xs font-bold text-indigo-700 hover:bg-white active:scale-[0.99] transition"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Another Option
+                </button>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-indigo-100 min-w-0">
+                <label className="flex min-h-[36px] items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={allowMultiple}
                     onChange={(e) => setAllowMultiple(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   />
-                  Allow multiple choices
+                  <span>Allow multiple choices</span>
                 </label>
 
-                <div>
+                <div className="min-w-0">
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                     Closing Time (Optional)
                   </label>
@@ -874,7 +882,7 @@ function AnnouncementsContent() {
                     type="datetime-local"
                     value={closesAt}
                     onChange={(e) => setClosesAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="block w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-base sm:text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -887,48 +895,29 @@ function AnnouncementsContent() {
               type="checkbox"
               checked={isPinned}
               onChange={(e) => setIsPinned(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="h-4 w-4 shrink-0 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
             />
             <span className="text-xs font-semibold text-slate-700">
               Pin this {postType} to the top of Announcements
             </span>
           </label>
 
-          {/* Email Broadcast Settings */}
-          <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3.5 space-y-2.5">
-            <label className="flex items-start gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={sendEmail}
-                onChange={(e) => {
-                  setSendEmail(e.target.checked);
-                  if (!e.target.checked) setTestEmailToAdminOnly(false);
-                }}
-                className="mt-0.5 h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
-              />
-              <div>
-                <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-950">
-                  <Mail className="h-3.5 w-3.5 text-emerald-600" />
-                  Send email notification to all members ({activeMemberCount})
-                </span>
-                <p className="mt-0.5 text-[11px] text-emerald-900/75">
-                  Dispatches an individual email via Brevo with a direct link to
-                  this {postType}.
-                </p>
-              </div>
-            </label>
-
-            {sendEmail && (
-              <label className="flex items-center gap-2 pl-6 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={testEmailToAdminOnly}
-                  onChange={(e) => setTestEmailToAdminOnly(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                />
-                Test mode: send email to Admin inbox only (skip member emails)
-              </label>
-            )}
+          {/* Live Production Email & In-App Broadcast Info */}
+          <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+              <Mail className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-emerald-950">
+                Live Email &amp; In-App Broadcast ({activeMemberCount}{" "}
+                {activeMemberCount === 1 ? "member" : "members"})
+              </p>
+              <p className="mt-0.5 text-[11px] text-emerald-900/80 leading-snug">
+                Publishing automatically sends an email notification to all{" "}
+                {activeMemberCount} club members and adds an alert to their
+                in-app Notifications tab.
+              </p>
+            </div>
           </div>
 
           <button
@@ -942,21 +931,20 @@ function AnnouncementsContent() {
           >
             {submitting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {sendEmail ? "Publishing & Emailing Members..." : "Publishing..."}
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                <span>Publishing &amp; Emailing All Members...</span>
               </>
             ) : (
               <>
                 {postType === "poll" ? (
-                  <BarChart2 className="h-4 w-4" />
+                  <BarChart2 className="h-4 w-4 shrink-0" />
                 ) : (
-                  <Megaphone className="h-4 w-4" />
+                  <Megaphone className="h-4 w-4 shrink-0" />
                 )}
-                {postType === "poll" ? "Publish Poll" : "Publish Notice"}
-                {sendEmail &&
-                  (testEmailToAdminOnly
-                    ? " (Test Email)"
-                    : ` & Email ${activeMemberCount} Members`)}
+                <span>
+                  {postType === "poll" ? "Publish Poll" : "Publish Notice"}{" "}
+                  &amp; Notify All Members
+                </span>
               </>
             )}
           </button>

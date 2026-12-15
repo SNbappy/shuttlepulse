@@ -150,8 +150,6 @@ interface ClubContextType {
     allowMultiple?: boolean;
     isPinned?: boolean;
     closesAt?: string;
-    sendEmail?: boolean;
-    testEmailToAdminOnly?: boolean;
   }) => Promise<{
     success: boolean;
     message: string;
@@ -1567,8 +1565,6 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     allowMultiple?: boolean;
     isPinned?: boolean;
     closesAt?: string;
-    sendEmail?: boolean;
-    testEmailToAdminOnly?: boolean;
   }) => {
     if (!currentUser || currentUser.role !== "admin") {
       return {
@@ -1666,43 +1662,39 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     ]);
 
     let emailResult: EmailBroadcastResult | undefined;
-    if (input.sendEmail !== false) {
-      try {
-        const res = await fetch("/api/announcements/notify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            announcementId: newAnnouncement.id,
-            type: newAnnouncement.type,
-            title: newAnnouncement.title,
-            body: newAnnouncement.body,
-            options: newAnnouncement.options.map((o) => o.text),
-            closesAt: newAnnouncement.closesAt,
-            createdBy: newAnnouncement.createdBy,
-            testAdminOnly: Boolean(input.testEmailToAdminOnly),
-            adminEmail: currentUser.email,
-          }),
-        });
-        const data = await res.json();
-        emailResult = {
-          sentCount: Number(data?.sentCount ?? 0),
-          failedCount: Number(data?.failedCount ?? 0),
-          totalRecipients: Number(data?.totalRecipients ?? 0),
-          message:
-            data?.message ||
-            (res.ok
-              ? "Email notifications dispatched."
-              : "Announcement posted, but email delivery failed."),
-        };
-      } catch {
-        emailResult = {
-          sentCount: 0,
-          failedCount: 0,
-          totalRecipients: 0,
-          message:
-            "Announcement posted, but email notification request could not be completed.",
-        };
-      }
+    try {
+      const res = await fetch("/api/announcements/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          announcementId: newAnnouncement.id,
+          type: newAnnouncement.type,
+          title: newAnnouncement.title,
+          body: newAnnouncement.body,
+          options: newAnnouncement.options.map((o) => o.text),
+          closesAt: newAnnouncement.closesAt,
+          createdBy: newAnnouncement.createdBy,
+        }),
+      });
+      const data = await res.json();
+      emailResult = {
+        sentCount: Number(data?.sentCount ?? 0),
+        failedCount: Number(data?.failedCount ?? 0),
+        totalRecipients: Number(data?.totalRecipients ?? 0),
+        message:
+          data?.message ||
+          (res.ok
+            ? "Email notifications dispatched."
+            : "Announcement posted, but email delivery failed."),
+      };
+    } catch {
+      emailResult = {
+        sentCount: 0,
+        failedCount: 0,
+        totalRecipients: 0,
+        message:
+          "Announcement posted, but email notification request could not be completed.",
+      };
     }
 
     const baseMsg =
