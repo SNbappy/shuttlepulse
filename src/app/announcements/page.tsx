@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useClub } from "@/context/ClubContext";
 import ModalSheet from "@/components/ModalSheet";
+import AnnouncementReactions from "@/components/AnnouncementReactions";
 import { Announcement, AnnouncementType } from "@/types";
 import {
   Megaphone,
@@ -690,6 +691,9 @@ function AnnouncementsContent() {
                     )}
                   </div>
                 )}
+
+                {/* Facebook-Style Reactions (Like, Love, Care, Haha, Wow, Sad, Angry) */}
+                <AnnouncementReactions announcementId={item.id} />
 
                 {/* Posted by footer */}
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-400">

@@ -192,3 +192,26 @@ create policy "Allow public access to sp_announcements" on public.sp_announcemen
 create policy "Allow public access to sp_poll_votes" on public.sp_poll_votes for all to anon, authenticated using (true) with check (true);
 create policy "Allow public access to sp_notifications" on public.sp_notifications for all to anon, authenticated using (true) with check (true);
 create policy "Allow public access to sp_notification_reads" on public.sp_notification_reads for all to anon, authenticated using (true) with check (true);
+
+-- 11. Announcement Facebook-Style Reactions Table
+create table if not exists public.sp_announcement_reactions (
+  id text primary key,
+  announcement_id text not null references public.sp_announcements(id) on delete cascade,
+  user_id text not null,
+  user_name text not null,
+  reaction text not null check (reaction in ('like', 'love', 'care', 'haha', 'wow', 'sad', 'angry')),
+  created_at text not null,
+  unique (announcement_id, user_id)
+);
+
+create index if not exists idx_sp_announcement_reactions_announcement_id
+  on public.sp_announcement_reactions (announcement_id);
+
+create index if not exists idx_sp_announcement_reactions_user_id
+  on public.sp_announcement_reactions (user_id);
+
+grant select, insert, update, delete on table public.sp_announcement_reactions to anon, authenticated;
+
+alter table public.sp_announcement_reactions enable row level security;
+
+create policy "Allow public access to sp_announcement_reactions" on public.sp_announcement_reactions for all to anon, authenticated using (true) with check (true);

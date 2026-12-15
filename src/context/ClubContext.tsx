@@ -23,6 +23,8 @@ import {
   PollVote,
   ClubNotification,
   NotificationRead,
+  AnnouncementReaction,
+  ReactionType,
   EmailBroadcastResult,
 } from "@/types";
 import {
@@ -52,6 +54,7 @@ interface ClubContextType {
   surveyQuestions: SurveyQuestion[];
   announcements: Announcement[];
   pollVotes: PollVote[];
+  announcementReactions: AnnouncementReaction[];
   notifications: ClubNotification[];
   notificationReads: NotificationRead[];
   userNotifications: ClubNotification[];
@@ -169,6 +172,10 @@ interface ClubContextType {
     announcementId: string,
     optionIds: string[]
   ) => { success: boolean; message: string };
+  toggleAnnouncementReaction: (
+    announcementId: string,
+    reaction: ReactionType
+  ) => { success: boolean; message: string };
   markNotificationRead: (notificationId: string) => void;
   markAllNotificationsRead: () => void;
 }
@@ -185,6 +192,7 @@ const STORAGE_KEYS = {
   QUESTIONS: "sp_survey_questions_prod_v1",
   ANNOUNCEMENTS: "sp_announcements_prod_v1",
   POLL_VOTES: "sp_poll_votes_prod_v1",
+  ANNOUNCEMENT_REACTIONS: "sp_announcement_reactions_prod_v1",
   NOTIFICATIONS: "sp_notifications_prod_v1",
   NOTIFICATION_READS: "sp_notification_reads_prod_v1",
   IMGBB_KEY: "sp_imgbb_api_key_v1",
@@ -472,6 +480,39 @@ function mapNotificationReadFromDb(
   };
 }
 
+const VALID_REACTIONS = new Set<ReactionType>([
+  "like",
+  "love",
+  "care",
+  "haha",
+  "wow",
+  "sad",
+  "angry",
+]);
+
+function mapReactionToDb(rx: AnnouncementReaction) {
+  return {
+    id: rx.id,
+    announcement_id: rx.announcementId,
+    user_id: rx.userId,
+    user_name: rx.userName,
+    reaction: rx.reaction,
+    created_at: rx.createdAt,
+  };
+}
+
+function mapReactionFromDb(r: Record<string, unknown>): AnnouncementReaction {
+  const raw = String(r.reaction || "like") as ReactionType;
+  return {
+    id: String(r.id),
+    announcementId: String(r.announcement_id),
+    userId: String(r.user_id),
+    userName: String(r.user_name || "Member"),
+    reaction: VALID_REACTIONS.has(raw) ? raw : "like",
+    createdAt: String(r.created_at || ""),
+  };
+}
+
 export function ClubProvider({ children }: { children: React.ReactNode }) {
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -485,6 +526,9 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   );
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [pollVotes, setPollVotes] = useState<PollVote[]>([]);
+  const [announcementReactions, setAnnouncementReactions] = useState<
+    AnnouncementReaction[]
+  >([]);
   const [notifications, setNotifications] = useState<ClubNotification[]>([]);
   const [notificationReads, setNotificationReads] = useState<
     NotificationRead[]
@@ -510,6 +554,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         dbQs,
         dbAnnouncements,
         dbPollVotes,
+        dbReactions,
         dbNotifications,
         dbNotificationReads,
       ] = await Promise.all([
@@ -540,6 +585,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         ),
         supabaseSelect<Record<string, unknown>>(
           "sp_poll_votes",
+          "select=*&order=created_at.desc"
+        ),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_announcement_reactions",
           "select=*&order=created_at.desc"
         ),
         supabaseSelect<Record<string, unknown>>(
@@ -579,6 +628,9 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         setAnnouncements(dbAnnouncements.map(mapAnnouncementFromDb));
       }
       if (dbPollVotes) setPollVotes(dbPollVotes.map(mapPollVoteFromDb));
+      if (dbReactions) {
+        setAnnouncementReactions(dbReactions.map(mapReactionFromDb));
+      }
       if (dbNotifications) {
         setNotifications(dbNotifications.map(mapNotificationFromDb));
       }
@@ -613,6 +665,9 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
           STORAGE_KEYS.ANNOUNCEMENTS
         );
         const savedPollVotes = localStorage.getItem(STORAGE_KEYS.POLL_VOTES);
+        const savedReactions = localStorage.getItem(
+          STORAGE_KEYS.ANNOUNCEMENT_REACTIONS
+        );
         const savedNotifications = localStorage.getItem(
           STORAGE_KEYS.NOTIFICATIONS
         );
@@ -654,6 +709,9 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
           setAnnouncements(JSON.parse(savedAnnouncements));
         }
         if (savedPollVotes) setPollVotes(JSON.parse(savedPollVotes));
+        if (savedReactions) {
+          setAnnouncementReactions(JSON.parse(savedReactions));
+        }
         if (savedNotifications) {
           setNotifications(JSON.parse(savedNotifications));
         }
@@ -719,6 +777,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     );
     localStorage.setItem(STORAGE_KEYS.POLL_VOTES, JSON.stringify(pollVotes));
     localStorage.setItem(
+      STORAGE_KEYS.ANNOUNCEMENT_REACTIONS,
+      JSON.stringify(announcementReactions)
+    );
+    localStorage.setItem(
       STORAGE_KEYS.NOTIFICATIONS,
       JSON.stringify(notifications)
     );
@@ -743,6 +805,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     surveyQuestions,
     announcements,
     pollVotes,
+    announcementReactions,
     notifications,
     notificationReads,
     imgbbApiKey,
@@ -1770,6 +1833,9 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     setPollVotes((prev) =>
       prev.filter((v) => v.announcementId !== announcementId)
     );
+    setAnnouncementReactions((prev) =>
+      prev.filter((rx) => rx.announcementId !== announcementId)
+    );
     setNotifications((prev) =>
       prev.filter((n) => n.announcementId !== announcementId)
     );
@@ -1831,6 +1897,57 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       success: true,
       message: "Your vote has been recorded!",
     };
+  };
+
+  const toggleAnnouncementReaction = (
+    announcementId: string,
+    reaction: ReactionType
+  ) => {
+    if (!currentUser) {
+      return { success: false, message: "Please sign in to react." };
+    }
+
+    const reactionId = `react-${announcementId}-${currentUser.id}`;
+    const existing = announcementReactions.find(
+      (rx) =>
+        rx.announcementId === announcementId && rx.userId === currentUser.id
+    );
+
+    // Clicking the same reaction toggles it off (just like Facebook)
+    if (existing && existing.reaction === reaction) {
+      setAnnouncementReactions((prev) =>
+        prev.filter((rx) => rx.id !== existing.id)
+      );
+      void supabaseDeleteById("sp_announcement_reactions", existing.id);
+      return { success: true, message: "Reaction removed." };
+    }
+
+    const nextReaction: AnnouncementReaction = {
+      id: reactionId,
+      announcementId,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      reaction,
+      createdAt: new Date().toISOString(),
+    };
+
+    setAnnouncementReactions((prev) => {
+      const withoutPrev = prev.filter(
+        (rx) =>
+          !(
+            rx.announcementId === announcementId &&
+            rx.userId === currentUser.id
+          )
+      );
+      return [nextReaction, ...withoutPrev];
+    });
+
+    void supabaseUpsert(
+      "sp_announcement_reactions",
+      mapReactionToDb(nextReaction)
+    );
+
+    return { success: true, message: "Reaction updated." };
   };
 
   const userNotifications = useMemo(() => {
@@ -1914,6 +2031,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         surveyQuestions,
         announcements,
         pollVotes,
+        announcementReactions,
         notifications,
         notificationReads,
         userNotifications,
@@ -1946,6 +2064,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         togglePollClosed,
         deleteAnnouncement,
         castPollVote,
+        toggleAnnouncementReaction,
         markNotificationRead,
         markAllNotificationsRead,
       }}

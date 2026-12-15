@@ -165,6 +165,24 @@ export interface NotificationRead {
   readAt: string;
 }
 
+export type ReactionType =
+  | "like"
+  | "love"
+  | "care"
+  | "haha"
+  | "wow"
+  | "sad"
+  | "angry";
+
+export interface AnnouncementReaction {
+  id: string;
+  announcementId: string;
+  userId: string;
+  userName: string;
+  reaction: ReactionType;
+  createdAt: string;
+}
+
 export interface EmailBroadcastResult {
   sentCount: number;
   failedCount: number;
