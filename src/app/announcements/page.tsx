@@ -692,20 +692,12 @@ function AnnouncementsContent() {
                   </div>
                 )}
 
-                {/* Facebook-Style Reactions (Like, Love, Care, Haha, Wow, Sad, Angry) */}
-                <AnnouncementReactions announcementId={item.id} />
-
-                {/* Posted by footer */}
-                <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-400">
-                  <span>Posted by {item.createdBy}</span>
-                  <span>
-                    {new Date(item.createdAt).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </span>
-                </div>
+                {/* Facebook-Style Reactions & Unified ShuttlePulse Footer */}
+                <AnnouncementReactions
+                  announcementId={item.id}
+                  createdBy={item.createdBy}
+                  createdAt={item.createdAt}
+                />
               </article>
             );
           })}

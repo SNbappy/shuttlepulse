@@ -11,6 +11,7 @@ import { ThumbsUp } from "lucide-react";
 interface ReactionMeta {
   type: ReactionType;
   label: string;
+  activeBtn: string;
   labelColor: string;
   tabBorder: string;
   tabText: string;
@@ -20,6 +21,8 @@ const FB_REACTIONS: ReactionMeta[] = [
   {
     type: "like",
     label: "Like",
+    activeBtn:
+      "border-blue-200/90 bg-blue-50/85 text-[#1877F2] hover:bg-blue-100/70",
     labelColor: "text-[#1877F2]",
     tabBorder: "border-[#1877F2]",
     tabText: "text-[#1877F2]",
@@ -27,6 +30,8 @@ const FB_REACTIONS: ReactionMeta[] = [
   {
     type: "love",
     label: "Love",
+    activeBtn:
+      "border-rose-200/90 bg-rose-50/85 text-[#F33E58] hover:bg-rose-100/70",
     labelColor: "text-[#F33E58]",
     tabBorder: "border-[#F33E58]",
     tabText: "text-[#F33E58]",
@@ -34,35 +39,45 @@ const FB_REACTIONS: ReactionMeta[] = [
   {
     type: "care",
     label: "Care",
-    labelColor: "text-[#D97706]",
+    activeBtn:
+      "border-amber-200/90 bg-amber-50/85 text-[#B45309] hover:bg-amber-100/70",
+    labelColor: "text-[#B45309]",
     tabBorder: "border-[#EAB308]",
     tabText: "text-[#B45309]",
   },
   {
     type: "haha",
     label: "Haha",
-    labelColor: "text-[#D97706]",
+    activeBtn:
+      "border-amber-200/90 bg-amber-50/85 text-[#B45309] hover:bg-amber-100/70",
+    labelColor: "text-[#B45309]",
     tabBorder: "border-[#EAB308]",
     tabText: "text-[#B45309]",
   },
   {
     type: "wow",
     label: "Wow",
-    labelColor: "text-[#D97706]",
+    activeBtn:
+      "border-amber-200/90 bg-amber-50/85 text-[#B45309] hover:bg-amber-100/70",
+    labelColor: "text-[#B45309]",
     tabBorder: "border-[#EAB308]",
     tabText: "text-[#B45309]",
   },
   {
     type: "sad",
     label: "Sad",
-    labelColor: "text-[#D97706]",
-    tabBorder: "border-[#EAB308]",
-    tabText: "text-[#B45309]",
+    activeBtn:
+      "border-sky-200/90 bg-sky-50/85 text-[#0369A1] hover:bg-sky-100/70",
+    labelColor: "text-[#0369A1]",
+    tabBorder: "border-[#0284C7]",
+    tabText: "text-[#0369A1]",
   },
   {
     type: "angry",
     label: "Angry",
-    labelColor: "text-[#E9710F]",
+    activeBtn:
+      "border-orange-200/90 bg-orange-50/85 text-[#DC2626] hover:bg-orange-100/70",
+    labelColor: "text-[#DC2626]",
     tabBorder: "border-[#E9710F]",
     tabText: "text-[#DC2626]",
   },
@@ -78,10 +93,14 @@ const REACTION_MAP: Record<ReactionType, ReactionMeta> = FB_REACTIONS.reduce(
 
 interface AnnouncementReactionsProps {
   announcementId: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export default function AnnouncementReactions({
   announcementId,
+  createdBy,
+  createdAt,
 }: AnnouncementReactionsProps) {
   const {
     currentUser,
@@ -226,7 +245,7 @@ export default function AnnouncementReactions({
     if (hoverOpenTimer.current) clearTimeout(hoverOpenTimer.current);
     hoverOpenTimer.current = setTimeout(() => {
       setDockOpen(true);
-    }, 260);
+    }, 240);
   };
 
   const handleMouseLeave = () => {
@@ -238,7 +257,7 @@ export default function AnnouncementReactions({
     hoverCloseTimer.current = setTimeout(() => {
       setDockOpen(false);
       setHoveredType(null);
-    }, 260);
+    }, 240);
   };
 
   const handleSelectReaction = (type: ReactionType) => {
@@ -278,7 +297,7 @@ export default function AnnouncementReactions({
     longPressTimer.current = setTimeout(() => {
       longPressActive.current = true;
       setDockOpen(true);
-    }, 280);
+    }, 260);
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
@@ -307,11 +326,17 @@ export default function AnnouncementReactions({
     }
   };
 
+  const formattedDate = new Date(createdAt).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
   return (
     <div ref={wrapperRef} className="pt-1 space-y-2">
       {/* 1. Authentic Facebook Reaction Summary Row (only visible when count > 0) */}
       {totalCount > 0 && (
-        <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => {
@@ -320,7 +345,6 @@ export default function AnnouncementReactions({
             }}
             className="group inline-flex items-center gap-1.5 min-w-0 text-left"
           >
-            {/* Overlapping Glossy Facebook Reaction Badges */}
             <span className="flex items-center -space-x-1 shrink-0">
               {topReactions.slice(0, 3).map((r, idx) => (
                 <span
@@ -328,11 +352,11 @@ export default function AnnouncementReactions({
                   style={{ zIndex: 3 - idx }}
                   className="relative inline-flex rounded-full ring-2 ring-white"
                 >
-                  <FbReactionIcon type={r.type} size={20} />
+                  <FbReactionIcon type={r.type} size={19} />
                 </span>
               ))}
             </span>
-            <span className="text-[13px] font-medium text-slate-500 group-hover:underline truncate">
+            <span className="text-xs font-medium text-slate-500 group-hover:text-emerald-700 group-hover:underline truncate transition">
               {summaryText}
             </span>
           </button>
@@ -343,117 +367,124 @@ export default function AnnouncementReactions({
               setDetailsTab("all");
               setDetailsOpen(true);
             }}
-            className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-400 hover:text-slate-600 hover:underline transition"
+            className="shrink-0 whitespace-nowrap rounded-full bg-slate-100/90 hover:bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:text-emerald-700 transition"
           >
-            {totalCount}
+            {totalCount} {totalCount === 1 ? "reaction" : "reactions"}
           </button>
         </div>
       )}
 
-      {/* 2. Authentic Facebook Action Bar + Floating White Pill Dock */}
-      <div
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        className="relative border-t border-slate-200/75 pt-1.5"
-      >
-        {/* Floating White Rounded-Full Facebook Reaction Dock */}
-        {dockOpen && (
-          <div className="absolute bottom-full left-0 right-0 z-30 pb-2.5 flex justify-center sm:justify-start">
-            <div
-              role="group"
-              aria-label="Choose a reaction"
-              className="animate-fb-dock inline-flex items-center justify-between gap-1 sm:gap-1.5 rounded-full border border-slate-200/90 bg-white px-2 sm:px-2.5 py-1.5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.22),0_2px_6px_rgba(15,23,42,0.08)]"
-            >
-              {FB_REACTIONS.map((item, idx) => {
-                const isSelected = myReactionType === item.type;
-                const isHovered = hoveredType === item.type;
-
-                return (
-                  <button
-                    key={item.type}
-                    type="button"
-                    data-fb-reaction={item.type}
-                    style={{ animationDelay: `${idx * 24}ms` }}
-                    onMouseEnter={() => setHoveredType(item.type)}
-                    onMouseLeave={() => setHoveredType(null)}
-                    onClick={() => handleSelectReaction(item.type)}
-                    aria-label={item.label}
-                    aria-pressed={isSelected}
-                    className="animate-fb-emoji group relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full focus:outline-none"
-                  >
-                    {/* Classic Facebook Dark Tooltip Pill above hovered/active icon */}
-                    <span
-                      className={`pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/90 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-md transition-all duration-150 ${
-                        isHovered
-                          ? "opacity-100 -translate-y-0.5 scale-100"
-                          : "opacity-0 translate-y-1 scale-90"
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-
-                    {/* Glossy Facebook SVG Icon with Classic FB Hover Magnification */}
-                    <span
-                      className={`inline-flex items-center justify-center rounded-full transition-transform duration-150 ease-out ${
-                        isHovered
-                          ? "scale-[1.38] -translate-y-2"
-                          : isSelected
-                          ? "scale-110 ring-2 ring-emerald-500/80 ring-offset-2"
-                          : "group-hover:scale-[1.38] group-hover:-translate-y-2 group-active:scale-95"
-                      }`}
-                    >
-                      <FbReactionIcon type={item.type} size={36} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Single Pure Facebook-Style Like / Active Reaction Button */}
-        <button
-          key={popKey}
-          type="button"
-          onClick={handleLikeButtonClick}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchEnd}
-          onContextMenu={(e) => {
-            // Prevent browser context menu when long-pressing Like on mobile to open FB reactions
-            e.preventDefault();
-            setDockOpen(true);
-          }}
-          aria-pressed={Boolean(myReactionMeta)}
-          title="Click to Like, or hover / hold for all reactions"
-          className={`animate-fb-active flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors duration-150 select-none ${
-            myReactionMeta
-              ? "hover:bg-emerald-50/70 active:bg-emerald-50"
-              : "text-slate-600 hover:bg-slate-100/90 active:bg-slate-100"
-          }`}
+      {/* 2. Unified ShuttlePulse Card Footer (Left-Aligned Pill Like Button + Right-Aligned Post Meta) */}
+      <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+        <div
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          className="relative shrink-0"
         >
-          {myReactionMeta ? (
-            <>
-              <FbReactionIcon type={myReactionMeta.type} size={22} />
-              <span className={`font-bold ${myReactionMeta.labelColor}`}>
-                {myReactionMeta.label}
-              </span>
-            </>
-          ) : (
-            <>
-              <ThumbsUp className="h-[19px] w-[19px] text-slate-500 stroke-[1.9]" />
-              <span className="font-semibold text-slate-600">Like</span>
-            </>
+          {/* Floating White Rounded-Full Facebook Reaction Dock (Anchored cleanly to left side) */}
+          {dockOpen && (
+            <div className="absolute bottom-full left-0 z-30 pb-2">
+              <div
+                role="group"
+                aria-label="Choose a reaction"
+                className="animate-fb-dock inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-emerald-950/10 bg-white/95 backdrop-blur-md px-2 sm:px-2.5 py-1.5 shadow-[0_12px_32px_-6px_rgba(6,78,59,0.22),0_2px_6px_rgba(15,23,42,0.08)]"
+              >
+                {FB_REACTIONS.map((item, idx) => {
+                  const isSelected = myReactionType === item.type;
+                  const isHovered = hoveredType === item.type;
+
+                  return (
+                    <button
+                      key={item.type}
+                      type="button"
+                      data-fb-reaction={item.type}
+                      style={{ animationDelay: `${idx * 24}ms` }}
+                      onMouseEnter={() => setHoveredType(item.type)}
+                      onMouseLeave={() => setHoveredType(null)}
+                      onClick={() => handleSelectReaction(item.type)}
+                      aria-label={item.label}
+                      aria-pressed={isSelected}
+                      className="animate-fb-emoji group relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full focus:outline-none"
+                    >
+                      {/* Classic Facebook Dark Tooltip Pill above hovered icon */}
+                      <span
+                        className={`pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900/90 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-md transition-all duration-150 ${
+                          isHovered
+                            ? "opacity-100 -translate-y-0.5 scale-100"
+                            : "opacity-0 translate-y-1 scale-90"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+
+                      {/* Glossy Facebook SVG Icon with Classic FB Hover Magnification */}
+                      <span
+                        className={`inline-flex items-center justify-center rounded-full transition-transform duration-150 ease-out ${
+                          isHovered
+                            ? "scale-[1.38] -translate-y-2"
+                            : isSelected
+                            ? "scale-110 ring-2 ring-emerald-500/80 ring-offset-2"
+                            : "group-hover:scale-[1.38] group-hover:-translate-y-2 group-active:scale-95"
+                        }`}
+                      >
+                        <FbReactionIcon type={item.type} size={36} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
-        </button>
+
+          {/* ShuttlePulse-Styled Compact Pill Reaction Button (FB Icon + Label) */}
+          <button
+            key={popKey}
+            type="button"
+            onClick={handleLikeButtonClick}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setDockOpen(true);
+            }}
+            aria-pressed={Boolean(myReactionMeta)}
+            title="Click to Like, or hover / hold for all reactions"
+            className={`animate-fb-active btn-interactive inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs shadow-sm transition-colors select-none ${
+              myReactionMeta
+                ? `${myReactionMeta.activeBtn} font-bold`
+                : "border-emerald-200/80 bg-emerald-50/45 font-semibold text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+            }`}
+          >
+            {myReactionMeta ? (
+              <>
+                <FbReactionIcon type={myReactionMeta.type} size={18} />
+                <span>{myReactionMeta.label}</span>
+              </>
+            ) : (
+              <>
+                <ThumbsUp className="h-3.5 w-3.5 text-emerald-700/80 stroke-[2.2]" />
+                <span>Like</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Right-Aligned Post Metadata (Single Unified Card Footer) */}
+        <div className="min-w-0 text-right text-[11px] text-slate-400 truncate">
+          <span>Posted by {createdBy}</span>
+          <span className="mx-1">•</span>
+          <span>{formattedDate}</span>
+        </div>
       </div>
 
-      {/* 3. Authentic Facebook "Who Reacted" Breakdown Modal */}
+      {/* 3. Authentic Facebook "Who Reacted" Breakdown Modal (ShuttlePulse ModalSheet) */}
       <ModalSheet
         open={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         title="Reactions"
+        subtitle={`${totalCount} ${totalCount === 1 ? "member" : "members"} reacted`}
         maxWidth="max-w-md"
       >
         <div className="space-y-3">
@@ -462,7 +493,7 @@ export default function AnnouncementReactions({
             <button
               type="button"
               onClick={() => setDetailsTab("all")}
-              className={`shrink-0 whitespace-nowrap border-b-[3px] px-3.5 py-2.5 text-[13px] font-bold transition ${
+              className={`shrink-0 whitespace-nowrap border-b-[3px] px-3.5 py-2 text-xs font-bold transition ${
                 detailsTab === "all"
                   ? "border-emerald-600 text-emerald-700"
                   : "border-transparent text-slate-500 hover:bg-slate-100/80 rounded-t-lg"
@@ -476,7 +507,7 @@ export default function AnnouncementReactions({
                 key={r.type}
                 type="button"
                 onClick={() => setDetailsTab(r.type)}
-                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 border-b-[3px] px-3 py-2.5 text-[13px] font-bold transition ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 border-b-[3px] px-3 py-2 text-xs font-bold transition ${
                   detailsTab === r.type
                     ? `${r.tabBorder} ${r.tabText}`
                     : "border-transparent text-slate-500 hover:bg-slate-100/80 rounded-t-lg"
