@@ -147,7 +147,7 @@ export default function DonatePage() {
 
       {/* 3D Perspective Total Community Fund Card */}
       <div className="card-3d-stage">
-        <div className="card-3d-pass hero-card-shimmer relative overflow-hidden rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-900 p-5 text-white flex items-center justify-between gap-3">
+        <div className="card-3d-pass hero-card-shimmer relative overflow-hidden rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-900 p-4 sm:p-5 text-white flex flex-wrap items-center justify-between gap-3">
           <div className="animate-orb-slow pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-lime-400/20 blur-2xl" />
           <div className="animate-orb-reverse pointer-events-none absolute -bottom-12 left-8 h-32 w-32 rounded-full bg-teal-300/15 blur-2xl" />
           <div className="relative z-10 min-w-0">
@@ -395,7 +395,7 @@ export default function DonatePage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-slate-700">

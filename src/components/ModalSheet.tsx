@@ -40,16 +40,16 @@ export default function ModalSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex h-dvh w-screen items-end justify-center bg-slate-950/55 p-2 sm:items-center sm:p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[9999] flex h-dvh w-screen items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet-up flex max-h-[85dvh] w-full ${maxWidth} flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xl pb-[env(safe-area-inset-bottom,0px)]`}
+        className={`animate-sheet-up flex max-h-[90dvh] sm:max-h-[85dvh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border-t sm:border border-slate-200/90 bg-white shadow-2xl pb-[env(safe-area-inset-bottom,0px)]`}
       >
         {/* Mobile Drag Pill Indicator */}
-        <div className="flex justify-center pt-2 sm:hidden">
-          <div className="h-1 w-9 rounded-full bg-slate-200" />
+        <div className="flex justify-center pt-2.5 pb-0.5 sm:hidden">
+          <div className="h-1.5 w-10 rounded-full bg-slate-200" />
         </div>
 
         {/* Sticky Modal Header */}
@@ -68,14 +68,14 @@ export default function ModalSheet({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 active:scale-90"
+            className="flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 active:scale-90"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Scrollable Modal Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-4">
           {children}
         </div>
       </div>

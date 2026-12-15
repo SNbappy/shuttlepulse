@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useClub } from "@/context/ClubContext";
 import ModalSheet from "@/components/ModalSheet";
+import MemberManagementModal from "@/components/MemberManagementModal";
 import UserAvatar from "@/components/UserAvatar";
 import PwaInstallBanner from "@/components/PwaInstallBanner";
 import {
@@ -17,6 +18,10 @@ import {
   SlidersHorizontal,
   BarChart3,
   Heart,
+  Megaphone,
+  Bell,
+  Users,
+  BarChart2,
   ChevronRight,
   ArrowUpRight,
   ArrowDownLeft,
@@ -25,8 +30,16 @@ import {
 } from "lucide-react";
 
 export default function HomePage() {
-  const { currentUser, users, sessions, ratings, donations, transactions } =
-    useClub();
+  const {
+    currentUser,
+    users,
+    sessions,
+    ratings,
+    donations,
+    transactions,
+    announcements,
+    unreadNotificationCount,
+  } = useClub();
 
   const [activeModal, setActiveModal] = useState<"members" | "ledger" | null>(
     null
@@ -45,6 +58,7 @@ export default function HomePage() {
 
   const totalDonated = donations.reduce((acc, d) => acc + d.amount, 0);
   const latestSession = sessions[0];
+  const latestAnnouncement = announcements[0];
   const isAdmin = currentUser?.role === "admin";
 
   return (
@@ -157,29 +171,29 @@ export default function HomePage() {
           <div className="relative z-10 my-4 sm:my-5">
             {isAdmin ? (
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                <div className="rounded-2xl border border-white/15 bg-white/[0.07] px-3 py-2.5 backdrop-blur-sm">
-                  <span className="block text-[10px] font-medium uppercase tracking-wider text-emerald-200/80 whitespace-nowrap">
+                <div className="rounded-2xl border border-white/15 bg-white/[0.07] px-2.5 sm:px-3 py-2.5 backdrop-blur-sm min-w-0">
+                  <span className="block text-[10px] font-medium uppercase tracking-wider text-emerald-200/80 truncate">
                     Members
                   </span>
-                  <span className="mt-0.5 block font-mono text-xl sm:text-2xl font-extrabold text-white">
+                  <span className="mt-0.5 block font-mono text-lg sm:text-2xl font-extrabold text-white">
                     {playerMembers.length}
                   </span>
                 </div>
-                <div className="rounded-2xl border border-white/15 bg-white/[0.07] px-3 py-2.5 backdrop-blur-sm">
-                  <span className="block text-[10px] font-medium uppercase tracking-wider text-emerald-200/80 whitespace-nowrap">
+                <div className="rounded-2xl border border-white/15 bg-white/[0.07] px-2.5 sm:px-3 py-2.5 backdrop-blur-sm min-w-0">
+                  <span className="block text-[10px] font-medium uppercase tracking-wider text-emerald-200/80 truncate">
                     Sessions
                   </span>
-                  <span className="mt-0.5 block font-mono text-xl sm:text-2xl font-extrabold text-lime-300">
+                  <span className="mt-0.5 block font-mono text-lg sm:text-2xl font-extrabold text-lime-300">
                     {sessions.length}
                   </span>
                 </div>
-                <div className="rounded-2xl border border-white/15 bg-white/[0.07] px-3 py-2.5 backdrop-blur-sm">
-                  <span className="block text-[10px] font-medium uppercase tracking-wider text-emerald-200/80 whitespace-nowrap">
+                <div className="rounded-2xl border border-white/15 bg-white/[0.07] px-2.5 sm:px-3 py-2.5 backdrop-blur-sm min-w-0">
+                  <span className="block text-[10px] font-medium uppercase tracking-wider text-emerald-200/80 truncate">
                     Club Fund
                   </span>
-                  <span className="mt-0.5 block font-mono text-xl sm:text-2xl font-extrabold text-white whitespace-nowrap">
-                    {totalDonated.toFixed(2)}{" "}
-                    <span className="text-[11px] font-bold text-lime-300">
+                  <span className="mt-0.5 block font-mono text-sm sm:text-xl font-extrabold text-white truncate">
+                    {totalDonated.toFixed(0)}{" "}
+                    <span className="text-[10px] sm:text-[11px] font-bold text-lime-300">
                       TK
                     </span>
                   </span>
@@ -191,7 +205,13 @@ export default function HomePage() {
                   Available Shuttle Token Balance
                 </span>
                 <div className="mt-0.5 flex items-baseline gap-2">
-                  <span className="font-mono text-3xl sm:text-4xl font-black tracking-tight text-white drop-shadow-sm">
+                  <span
+                    className={`font-mono text-3xl sm:text-4xl font-black tracking-tight drop-shadow-sm ${
+                      currentUser && currentUser.tokens < 0
+                        ? "text-rose-200"
+                        : "text-white"
+                    }`}
+                  >
                     {(currentUser ? currentUser.tokens : 500).toFixed(2)}
                   </span>
                   <span className="rounded-md bg-lime-400/20 border border-lime-300/30 px-2 py-0.5 font-mono text-xs font-extrabold text-lime-300">
@@ -203,7 +223,7 @@ export default function HomePage() {
           </div>
 
           {/* ZONE 3: Bottom Recessed 3D Glass Action Bar */}
-          <div className="relative z-10 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/20 px-3 py-2.5 text-xs backdrop-blur-md">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/15 bg-black/20 px-3 py-2.5 text-xs backdrop-blur-md">
             <span className="text-emerald-100/90 truncate">
               {latestSession ? (
                 <>
@@ -223,7 +243,7 @@ export default function HomePage() {
                 onClick={() => setActiveModal("members")}
                 className="btn-interactive whitespace-nowrap rounded-xl bg-white/10 border border-white/15 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
               >
-                Balances
+                {isAdmin ? "Manage Members" : "Balances"}
               </button>
               <button
                 type="button"
@@ -237,8 +257,56 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Staggered 2x2 Quick Navigation Grid with Icon Micro-Interactions */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Latest Announcement / Active Poll Spotlight Banner */}
+      {latestAnnouncement && (
+        <Link
+          href={`/announcements?id=${latestAnnouncement.id}`}
+          className="btn-interactive group flex items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-white px-4 py-3 shadow-sm hover:border-emerald-300 hover:bg-emerald-50/40"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                latestAnnouncement.type === "poll"
+                  ? "bg-indigo-100 text-indigo-700"
+                  : "bg-emerald-100 text-emerald-700"
+              }`}
+            >
+              {latestAnnouncement.type === "poll" ? (
+                <BarChart2 className="h-4 w-4" />
+              ) : (
+                <Megaphone className="h-4 w-4" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${
+                    latestAnnouncement.type === "poll"
+                      ? "bg-indigo-50 text-indigo-700"
+                      : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {latestAnnouncement.type === "poll"
+                    ? "Latest Poll"
+                    : "Club Notice"}
+                </span>
+                {latestAnnouncement.isPinned && (
+                  <span className="text-[10px] font-bold text-amber-600">
+                    • Pinned
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate">
+                {latestAnnouncement.title}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition" />
+        </Link>
+      )}
+
+      {/* Staggered Quick Navigation Grid (Mobile-First 2-col -> Desktop 3-col) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Link
           href="/attendance"
           className="stagger-1 btn-interactive group flex flex-col justify-between rounded-2xl border border-emerald-950/5 bg-white p-3.5 shadow-sm hover:border-emerald-200/80 hover:shadow-md"
@@ -300,6 +368,27 @@ export default function HomePage() {
         </Link>
 
         <Link
+          href="/announcements"
+          className="stagger-4 btn-interactive group flex flex-col justify-between rounded-2xl border border-emerald-950/5 bg-white p-3.5 shadow-sm hover:border-indigo-200/80 hover:shadow-md"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
+              <Megaphone className="h-4 w-4" />
+            </div>
+            <ChevronRight className="h-4 w-4 text-slate-300 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-indigo-600" />
+          </div>
+          <div className="mt-3">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+              Announcements
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+              {announcements.length}{" "}
+              {announcements.length === 1 ? "notice / poll" : "notices & polls"}
+            </p>
+          </div>
+        </Link>
+
+        <Link
           href="/donate"
           className="stagger-4 btn-interactive group flex flex-col justify-between rounded-2xl border border-emerald-950/5 bg-white p-3.5 shadow-sm hover:border-rose-200/80 hover:shadow-md"
         >
@@ -318,6 +407,58 @@ export default function HomePage() {
             </p>
           </div>
         </Link>
+
+        {isAdmin ? (
+          <button
+            type="button"
+            onClick={() => setActiveModal("members")}
+            className="stagger-4 btn-interactive text-left group flex flex-col justify-between rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 shadow-sm hover:border-emerald-300 hover:bg-emerald-50/70 hover:shadow-md"
+          >
+            <div className="flex items-center justify-between w-full">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
+                <Users className="h-4 w-4" />
+              </div>
+              <ChevronRight className="h-4 w-4 text-emerald-400 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-emerald-700" />
+            </div>
+            <div className="mt-3">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                Members &amp; Money
+              </p>
+              <p className="text-[11px] text-emerald-800/80 mt-0.5 truncate">
+                Edit balance • Remove
+              </p>
+            </div>
+          </button>
+        ) : (
+          <Link
+            href="/notifications"
+            className="stagger-4 btn-interactive group flex flex-col justify-between rounded-2xl border border-emerald-950/5 bg-white p-3.5 shadow-sm hover:border-teal-200/80 hover:shadow-md"
+          >
+            <div className="flex items-center justify-between">
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3">
+                <Bell className="h-4 w-4" />
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-extrabold text-white ring-2 ring-white">
+                    {unreadNotificationCount > 9
+                      ? "9+"
+                      : unreadNotificationCount}
+                  </span>
+                )}
+              </div>
+              <ChevronRight className="h-4 w-4 text-slate-300 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-teal-600" />
+            </div>
+            <div className="mt-3">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                Notifications
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                {unreadNotificationCount > 0
+                  ? `${unreadNotificationCount} unread alerts`
+                  : "All caught up"}
+              </p>
+            </div>
+          </Link>
+        )}
       </div>
 
       {/* Top 3 Standings Preview Card */}
@@ -399,48 +540,11 @@ export default function HomePage() {
         )}
       </div>
 
-      {/* Modal 1: All Member Balances */}
-      <ModalSheet
+      {/* Modal 1: All Member Balances & Admin Management (Customize Money / Remove User) */}
+      <MemberManagementModal
         open={activeModal === "members"}
         onClose={() => setActiveModal(null)}
-        title="Member Token Balances"
-        subtitle="500 TK Welcome Base"
-      >
-        {playerMembers.length > 0 ? (
-          <div className="space-y-2">
-            {playerMembers.map((m) => (
-              <div
-                key={m.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <UserAvatar
-                    name={m.name}
-                    avatarUrl={m.avatarUrl}
-                    avatarColor={m.avatarColor}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 truncate">
-                      {m.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500 truncate">
-                      {m.email}
-                    </p>
-                  </div>
-                </div>
-                <span className="shrink-0 whitespace-nowrap font-mono text-xs font-bold text-emerald-700">
-                  {m.tokens.toFixed(2)} TK
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="py-6 text-center text-xs text-slate-400">
-            No playing members registered yet.
-          </p>
-        )}
-      </ModalSheet>
+      />
 
       {/* Modal 2: Recent Token Activity Ledger */}
       <ModalSheet

@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import { useClub } from "@/context/ClubContext";
 import PhotoDropzone from "@/components/PhotoDropzone";
 import ModalSheet from "@/components/ModalSheet";
+import MemberManagementModal from "@/components/MemberManagementModal";
 import PasswordCriteriaBox from "@/components/PasswordCriteriaBox";
 import { validatePassword } from "@/lib/passwordValidation";
-import { Check, KeyRound, LogOut, ShieldCheck, Loader2, Eye, EyeOff } from "lucide-react";
+import { Check, KeyRound, LogOut, ShieldCheck, Loader2, Eye, EyeOff, Users, ChevronRight } from "lucide-react";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { currentUser, updateUserProfile, logout, imgbbApiKey } = useClub();
+  const { currentUser, users, updateUserProfile, logout, imgbbApiKey } = useClub();
+  const [membersModalOpen, setMembersModalOpen] = useState(false);
+  const activeMemberCount = users.filter((u) => u.role === "member").length;
 
   const [name, setName] = useState("");
   const [playStyle, setPlayStyle] = useState("All-Court Player");
@@ -191,6 +194,42 @@ export default function ProfilePage() {
           </div>
         </div>
       </ModalSheet>
+
+      {/* Admin Member & Wallet Control Shortcut */}
+      {isAdmin && (
+        <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 to-white p-4 sm:p-5 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                <Users className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                  Member Directory &amp; Money Control
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Manage {activeMemberCount} club{" "}
+                  {activeMemberCount === 1 ? "member" : "members"} — add,
+                  deduct, or customize BDT balances, or remove users.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMembersModalOpen(true)}
+              className="btn-interactive btn-shine shrink-0 inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-500"
+            >
+              Manage Members
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <MemberManagementModal
+        open={membersModalOpen}
+        onClose={() => setMembersModalOpen(false)}
+      />
 
       {/* Section 1: Profile Photo (ImgBB Drag & Drop) & Basic Info */}
       <div className="rounded-2xl border border-emerald-950/5 bg-white p-5 shadow-sm">

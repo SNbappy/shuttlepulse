@@ -109,3 +109,86 @@ create policy "Allow public access to sp_ratings" on public.sp_ratings for all u
 create policy "Allow public access to sp_donations" on public.sp_donations for all using (true) with check (true);
 create policy "Allow public access to sp_transactions" on public.sp_transactions for all using (true) with check (true);
 create policy "Allow public access to sp_questions" on public.sp_questions for all using (true) with check (true);
+
+-- 7. Club Announcements (Notices & Polls) Table
+create table if not exists public.sp_announcements (
+  id text primary key,
+  type text not null check (type in ('notice', 'poll')),
+  title text not null,
+  body text not null default '',
+  options jsonb not null default '[]'::jsonb,
+  allow_multiple boolean not null default false,
+  is_pinned boolean not null default false,
+  is_closed boolean not null default false,
+  closes_at text,
+  created_by text not null default 'Admin',
+  created_at text not null
+);
+
+create index if not exists idx_sp_announcements_pinned_created
+  on public.sp_announcements (is_pinned desc, created_at desc);
+
+-- 8. Poll Votes Table
+create table if not exists public.sp_poll_votes (
+  id text primary key,
+  announcement_id text not null references public.sp_announcements(id) on delete cascade,
+  member_id text not null,
+  member_name text not null,
+  option_ids jsonb not null default '[]'::jsonb,
+  created_at text not null,
+  unique (announcement_id, member_id)
+);
+
+create index if not exists idx_sp_poll_votes_announcement_id
+  on public.sp_poll_votes (announcement_id);
+
+create index if not exists idx_sp_poll_votes_member_id
+  on public.sp_poll_votes (member_id);
+
+-- 9. In-App Notifications Table
+create table if not exists public.sp_notifications (
+  id text primary key,
+  recipient_id text not null default 'all',
+  type text not null check (type in ('notice', 'poll', 'balance', 'system')),
+  title text not null,
+  message text not null,
+  link text not null default '/announcements',
+  announcement_id text references public.sp_announcements(id) on delete cascade,
+  created_at text not null
+);
+
+create index if not exists idx_sp_notifications_recipient_created
+  on public.sp_notifications (recipient_id, created_at desc);
+
+create index if not exists idx_sp_notifications_announcement_id
+  on public.sp_notifications (announcement_id);
+
+-- 10. Per-User Notification Read Tracking Table
+create table if not exists public.sp_notification_reads (
+  id text primary key,
+  notification_id text not null references public.sp_notifications(id) on delete cascade,
+  user_id text not null,
+  read_at text not null,
+  unique (notification_id, user_id)
+);
+
+create index if not exists idx_sp_notification_reads_user_id
+  on public.sp_notification_reads (user_id);
+
+create index if not exists idx_sp_notification_reads_notification_id
+  on public.sp_notification_reads (notification_id);
+
+grant select, insert, update, delete on table public.sp_announcements to anon, authenticated;
+grant select, insert, update, delete on table public.sp_poll_votes to anon, authenticated;
+grant select, insert, update, delete on table public.sp_notifications to anon, authenticated;
+grant select, insert, update, delete on table public.sp_notification_reads to anon, authenticated;
+
+alter table public.sp_announcements enable row level security;
+alter table public.sp_poll_votes enable row level security;
+alter table public.sp_notifications enable row level security;
+alter table public.sp_notification_reads enable row level security;
+
+create policy "Allow public access to sp_announcements" on public.sp_announcements for all to anon, authenticated using (true) with check (true);
+create policy "Allow public access to sp_poll_votes" on public.sp_poll_votes for all to anon, authenticated using (true) with check (true);
+create policy "Allow public access to sp_notifications" on public.sp_notifications for all to anon, authenticated using (true) with check (true);
+create policy "Allow public access to sp_notification_reads" on public.sp_notification_reads for all to anon, authenticated using (true) with check (true);

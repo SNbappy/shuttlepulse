@@ -60,6 +60,10 @@ export async function supabaseUpsert<T>(
       headers: getHeaders("resolution=merge-duplicates,return=minimal"),
       body: JSON.stringify(payload),
     });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.warn(`Supabase upsert failed on ${table} (${res.status}):`, errText);
+    }
     return res.ok;
   } catch (e) {
     console.warn(`Supabase upsert error on ${table}:`, e);
@@ -80,6 +84,10 @@ export async function supabaseDeleteById(
         headers: getHeaders("return=minimal"),
       }
     );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.warn(`Supabase delete failed on ${table} (${res.status}):`, errText);
+    }
     return res.ok;
   } catch (e) {
     console.warn(`Supabase delete error on ${table}:`, e);

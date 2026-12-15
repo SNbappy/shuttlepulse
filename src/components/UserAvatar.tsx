@@ -34,7 +34,7 @@ export default function UserAvatar({
 
   return (
     <div
-      className={`${sizeClasses} shrink-0 flex items-center justify-center bg-gradient-to-br ${avatarColor} font-bold text-white shadow-sm`}
+      className={`${sizeClasses} shrink-0 flex items-center justify-center bg-emerald-600 bg-gradient-to-br ${avatarColor} font-bold text-white shadow-sm`}
     >
       {(name || "U").charAt(0).toUpperCase()}
     </div>

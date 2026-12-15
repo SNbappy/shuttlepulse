@@ -207,9 +207,9 @@ export default function RankingsPage() {
               key={player.memberId}
               type="button"
               onClick={() => setSelectedPlayer(player)}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-emerald-50/35 active:bg-emerald-50"
+              className="flex w-full items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-3 text-left transition hover:bg-emerald-50/35 active:bg-emerald-50"
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold ${
                     player.rank === 1
@@ -287,28 +287,28 @@ export default function RankingsPage() {
       >
         {selectedPlayer && (
           <div className="space-y-3.5">
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-emerald-950/[0.03] border border-emerald-950/5 p-3 text-center text-xs">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 rounded-xl bg-emerald-950/[0.03] border border-emerald-950/5 p-2.5 sm:p-3 text-center text-xs">
               <div>
-                <span className="text-slate-400 block whitespace-nowrap">
+                <span className="text-[10px] sm:text-xs text-slate-400 block whitespace-nowrap">
                   Bayesian (W)
                 </span>
-                <strong className="font-mono text-sm text-emerald-700">
-                  {selectedPlayer.bayesianOut10.toFixed(2)} / 10.00
+                <strong className="font-mono text-xs sm:text-sm text-emerald-700 whitespace-nowrap">
+                  {selectedPlayer.bayesianOut10.toFixed(2)}/10
                 </strong>
               </div>
               <div>
-                <span className="text-slate-400 block whitespace-nowrap">
+                <span className="text-[10px] sm:text-xs text-slate-400 block whitespace-nowrap">
                   Raw Mean (R)
                 </span>
-                <strong className="font-mono text-sm text-slate-800">
-                  {selectedPlayer.rawAverage.toFixed(2)} / 10.00
+                <strong className="font-mono text-xs sm:text-sm text-slate-800 whitespace-nowrap">
+                  {selectedPlayer.rawAverage.toFixed(2)}/10
                 </strong>
               </div>
               <div>
-                <span className="text-slate-400 block whitespace-nowrap">
+                <span className="text-[10px] sm:text-xs text-slate-400 block whitespace-nowrap">
                   Surveys (v)
                 </span>
-                <strong className="font-mono text-sm text-slate-800">
+                <strong className="font-mono text-xs sm:text-sm text-slate-800 whitespace-nowrap">
                   {selectedPlayer.votesReceived} rated
                 </strong>
               </div>

@@ -3,9 +3,10 @@
 import React, { useState, useEffect } from "react";
 import { useClub } from "@/context/ClubContext";
 import ModalSheet from "@/components/ModalSheet";
+import MemberManagementModal from "@/components/MemberManagementModal";
 import UserAvatar from "@/components/UserAvatar";
 import { AttendanceRecord, Session } from "@/types";
-import { Plus, Pencil, Check, FileDown } from "lucide-react";
+import { Plus, Pencil, Check, FileDown, Wallet } from "lucide-react";
 
 export default function AttendancePage() {
   const {
@@ -15,13 +16,15 @@ export default function AttendancePage() {
     recordAttendanceSession,
     updateAttendanceSession,
     toggleSingleAttendanceBox,
-    topUpMemberTokens,
   } = useClub();
 
   const playerMembers = users.filter((u) => u.role === "member");
   const isAdmin = currentUser?.role === "admin";
 
   const [editMode, setEditMode] = useState(false);
+  const [balanceModalMemberId, setBalanceModalMemberId] = useState<string | null>(
+    null
+  );
 
   // Admin modal state for taking new attendance
   const [takeModalOpen, setTakeModalOpen] = useState(false);
@@ -274,13 +277,13 @@ export default function AttendancePage() {
         </button>
       </div>
 
-      {/* Dedicated Single-Row Admin Toolbar */}
+      {/* Dedicated Mobile-First Admin Toolbar */}
       {isAdmin && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-950/5 bg-white p-2.5 shadow-sm">
-          <span className="pl-1.5 text-xs font-semibold text-slate-600 truncate">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-emerald-950/5 bg-white p-3 shadow-sm">
+          <span className="text-xs font-bold text-slate-700 truncate">
             Admin Session Controls
           </span>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
             {orderedSessions.length > 0 && (
               <button
                 type="button"
@@ -288,7 +291,7 @@ export default function AttendancePage() {
                   setEditMode(!editMode);
                   setFeedback(null);
                 }}
-                className={`btn-interactive whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                className={`btn-interactive min-h-[40px] justify-center whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
                   editMode
                     ? "border-amber-300 bg-amber-50 text-amber-900 shadow-sm"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -314,7 +317,9 @@ export default function AttendancePage() {
                 setFeedback(null);
                 setTakeModalOpen(true);
               }}
-              className="btn-interactive btn-shine whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+              className={`btn-interactive btn-shine min-h-[40px] justify-center whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-semibold text-white shadow-sm ${
+                orderedSessions.length === 0 ? "col-span-2" : ""
+              }`}
             >
               <Plus className="h-3.5 w-3.5" />
               Take Attendance
@@ -350,7 +355,7 @@ export default function AttendancePage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-100 bg-emerald-950/[0.025] text-[11px] font-semibold text-slate-500">
-                  <th className="sticky left-0 z-10 bg-[#f9fbfa] py-3 pl-4 pr-3 min-w-[155px] whitespace-nowrap">
+                  <th className="sticky left-0 z-10 bg-[#f9fbfa] py-3 pl-3 sm:pl-4 pr-2.5 sm:pr-3 min-w-[125px] sm:min-w-[155px] whitespace-nowrap">
                     Member
                   </th>
                   {orderedSessions.map((sess, idx) => {
@@ -394,8 +399,8 @@ export default function AttendancePage() {
                       key={member.id}
                       className="hover:bg-emerald-50/30 transition"
                     >
-                      <td className="sticky left-0 z-10 bg-white/95 backdrop-blur-sm py-3 pl-4 pr-3 border-r border-slate-100/80 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
+                      <td className="sticky left-0 z-10 bg-white/95 backdrop-blur-sm py-3 pl-3 sm:pl-4 pr-2.5 sm:pr-3 border-r border-slate-100/80 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
                           <UserAvatar
                             name={member.name}
                             avatarUrl={member.avatarUrl}
@@ -403,12 +408,33 @@ export default function AttendancePage() {
                             size="xs"
                           />
                           <div className="min-w-0">
-                            <p className="font-bold text-slate-900 truncate max-w-[115px] sm:max-w-[150px]">
+                            <p className="font-bold text-slate-900 truncate max-w-[92px] sm:max-w-[150px]">
                               {member.name}
                             </p>
-                            <p className="text-[11px] font-mono font-semibold text-emerald-700">
-                              {member.tokens.toFixed(2)} TK
-                            </p>
+                            {isAdmin ? (
+                              <button
+                                type="button"
+                                onClick={() => setBalanceModalMemberId(member.id)}
+                                title={`Customize ${member.name}'s balance`}
+                                className={`text-[11px] font-mono font-semibold underline decoration-dotted underline-offset-2 hover:opacity-80 ${
+                                  member.tokens < 0
+                                    ? "text-rose-600"
+                                    : "text-emerald-700"
+                                }`}
+                              >
+                                {member.tokens.toFixed(2)} TK
+                              </button>
+                            ) : (
+                              <p
+                                className={`text-[11px] font-mono font-semibold ${
+                                  member.tokens < 0
+                                    ? "text-rose-600"
+                                    : "text-emerald-700"
+                                }`}
+                              >
+                                {member.tokens.toFixed(2)} TK
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -638,7 +664,7 @@ export default function AttendancePage() {
       >
         {playerMembers.length > 0 ? (
           <form onSubmit={handleSaveNewSession} className="space-y-3.5">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">
                   Shuttle Cost (TK)
@@ -707,12 +733,13 @@ export default function AttendancePage() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          const res = topUpMemberTokens(member.id, 100);
-                          setFeedback({ type: "success", text: res.message });
+                          setBalanceModalMemberId(member.id);
                         }}
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-100 whitespace-nowrap"
+                        title={`Customize ${member.name}'s balance`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 py-1 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50 whitespace-nowrap"
                       >
-                        +100
+                        <Wallet className="h-3 w-3" />
+                        Money
                       </button>
                       <span
                         className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
@@ -744,6 +771,14 @@ export default function AttendancePage() {
           </p>
         )}
       </ModalSheet>
+
+      {/* Admin Quick Balance Customization Modal */}
+      <MemberManagementModal
+        open={Boolean(balanceModalMemberId)}
+        onClose={() => setBalanceModalMemberId(null)}
+        initialMemberId={balanceModalMemberId}
+        initialAction="balance"
+      />
     </div>
   );
 }

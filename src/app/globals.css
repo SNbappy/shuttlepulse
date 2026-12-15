@@ -10,6 +10,7 @@
 html {
   -webkit-tap-highlight-color: transparent;
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -22,6 +23,16 @@ body {
   color: #0f172a;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overscroll-behavior-y: none;
+  overflow-x: clip;
+}
+
+/* Prevent iOS Safari auto-zoom on form controls on small mobile screens */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -195,8 +206,10 @@ body {
     border-color 0.2s ease;
 }
 
-.btn-interactive:hover {
-  transform: translateY(-1.5px);
+@media (hover: hover) {
+  .btn-interactive:hover {
+    transform: translateY(-1.5px);
+  }
 }
 
 .btn-interactive:active {
@@ -254,5 +267,5 @@ body {
 
 /* Safe area padding for floating mobile bottom navigation */
 .pb-safe-nav {
-  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }

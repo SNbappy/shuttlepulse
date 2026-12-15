@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   User,
   Session,
@@ -10,6 +17,13 @@ import {
   AttendanceRecord,
   SurveyScores,
   SurveyQuestion,
+  Announcement,
+  AnnouncementType,
+  PollOption,
+  PollVote,
+  ClubNotification,
+  NotificationRead,
+  EmailBroadcastResult,
 } from "@/types";
 import {
   INITIAL_USERS,
@@ -36,11 +50,19 @@ interface ClubContextType {
   donations: Donation[];
   transactions: TokenTransaction[];
   surveyQuestions: SurveyQuestion[];
+  announcements: Announcement[];
+  pollVotes: PollVote[];
+  notifications: ClubNotification[];
+  notificationReads: NotificationRead[];
+  userNotifications: ClubNotification[];
+  unreadNotificationCount: number;
+  isNotificationRead: (notificationId: string) => boolean;
   imgbbApiKey: string;
   setImgbbApiKey: (key: string) => void;
   brevoApiKey: string;
   setBrevoApiKey: (key: string) => void;
   supabaseConnected: boolean;
+  refreshFromCloud: () => Promise<void>;
   login: (
     email: string,
     password?: string
@@ -111,6 +133,46 @@ interface ClubContextType {
     amount: number,
     reason?: string
   ) => { success: boolean; message: string };
+  customizeMemberTokens: (
+    memberId: string,
+    params: {
+      mode: "add" | "deduct" | "set";
+      amount: number;
+      reason?: string;
+    }
+  ) => { success: boolean; message: string };
+  removeMember: (memberId: string) => { success: boolean; message: string };
+  createAnnouncement: (input: {
+    type: AnnouncementType;
+    title: string;
+    body: string;
+    options?: string[];
+    allowMultiple?: boolean;
+    isPinned?: boolean;
+    closesAt?: string;
+    sendEmail?: boolean;
+    testEmailToAdminOnly?: boolean;
+  }) => Promise<{
+    success: boolean;
+    message: string;
+    announcement?: Announcement;
+    emailResult?: EmailBroadcastResult;
+  }>;
+  toggleAnnouncementPin: (
+    announcementId: string
+  ) => { success: boolean; message: string };
+  togglePollClosed: (
+    announcementId: string
+  ) => { success: boolean; message: string };
+  deleteAnnouncement: (
+    announcementId: string
+  ) => { success: boolean; message: string };
+  castPollVote: (
+    announcementId: string,
+    optionIds: string[]
+  ) => { success: boolean; message: string };
+  markNotificationRead: (notificationId: string) => void;
+  markAllNotificationsRead: () => void;
 }
 
 const ClubContext = createContext<ClubContextType | undefined>(undefined);
@@ -123,6 +185,10 @@ const STORAGE_KEYS = {
   DONATIONS: "sp_donations_prod_v1",
   TRANSACTIONS: "sp_transactions_prod_v1",
   QUESTIONS: "sp_survey_questions_prod_v1",
+  ANNOUNCEMENTS: "sp_announcements_prod_v1",
+  POLL_VOTES: "sp_poll_votes_prod_v1",
+  NOTIFICATIONS: "sp_notifications_prod_v1",
+  NOTIFICATION_READS: "sp_notification_reads_prod_v1",
   IMGBB_KEY: "sp_imgbb_api_key_v1",
   BREVO_KEY: "sp_brevo_api_key_v1",
 };
@@ -287,6 +353,127 @@ function mapTxFromDb(r: Record<string, unknown>): TokenTransaction {
   };
 }
 
+function mapAnnouncementToDb(a: Announcement) {
+  return {
+    id: a.id,
+    type: a.type,
+    title: a.title,
+    body: a.body,
+    options: a.options,
+    allow_multiple: a.allowMultiple,
+    is_pinned: a.isPinned,
+    is_closed: a.isClosed,
+    closes_at: a.closesAt || null,
+    created_by: a.createdBy,
+    created_at: a.createdAt,
+  };
+}
+
+function mapAnnouncementFromDb(r: Record<string, unknown>): Announcement {
+  const rawOptions = Array.isArray(r.options) ? r.options : [];
+  const options: PollOption[] = rawOptions
+    .map((o) => {
+      if (o && typeof o === "object") {
+        const obj = o as Record<string, unknown>;
+        return {
+          id: String(obj.id || ""),
+          text: String(obj.text || ""),
+        };
+      }
+      return null;
+    })
+    .filter((o): o is PollOption => Boolean(o && o.id && o.text));
+
+  return {
+    id: String(r.id),
+    type: r.type === "poll" ? "poll" : "notice",
+    title: String(r.title || ""),
+    body: String(r.body || ""),
+    options,
+    allowMultiple: Boolean(r.allow_multiple),
+    isPinned: Boolean(r.is_pinned),
+    isClosed: Boolean(r.is_closed),
+    closesAt: r.closes_at ? String(r.closes_at) : undefined,
+    createdBy: String(r.created_by || "Admin"),
+    createdAt: String(r.created_at || ""),
+  };
+}
+
+function mapPollVoteToDb(v: PollVote) {
+  return {
+    id: v.id,
+    announcement_id: v.announcementId,
+    member_id: v.memberId,
+    member_name: v.memberName,
+    option_ids: v.optionIds,
+    created_at: v.createdAt,
+  };
+}
+
+function mapPollVoteFromDb(r: Record<string, unknown>): PollVote {
+  return {
+    id: String(r.id),
+    announcementId: String(r.announcement_id),
+    memberId: String(r.member_id),
+    memberName: String(r.member_name || "Member"),
+    optionIds: Array.isArray(r.option_ids)
+      ? r.option_ids.map((id) => String(id))
+      : [],
+    createdAt: String(r.created_at || ""),
+  };
+}
+
+function mapNotificationToDb(n: ClubNotification) {
+  return {
+    id: n.id,
+    recipient_id: n.recipientId,
+    type: n.type,
+    title: n.title,
+    message: n.message,
+    link: n.link,
+    announcement_id: n.announcementId || null,
+    created_at: n.createdAt,
+  };
+}
+
+function mapNotificationFromDb(r: Record<string, unknown>): ClubNotification {
+  const rawType = String(r.type || "notice");
+  const type: ClubNotification["type"] =
+    rawType === "poll" || rawType === "balance" || rawType === "system"
+      ? rawType
+      : "notice";
+  return {
+    id: String(r.id),
+    recipientId: String(r.recipient_id || "all"),
+    type,
+    title: String(r.title || ""),
+    message: String(r.message || ""),
+    link: String(r.link || "/announcements"),
+    announcementId: r.announcement_id ? String(r.announcement_id) : undefined,
+    createdAt: String(r.created_at || ""),
+  };
+}
+
+function mapNotificationReadToDb(rd: NotificationRead) {
+  return {
+    id: rd.id,
+    notification_id: rd.notificationId,
+    user_id: rd.userId,
+    read_at: rd.readAt,
+  };
+}
+
+function mapNotificationReadFromDb(
+  r: Record<string, unknown>
+): NotificationRead {
+  return {
+    id: String(r.id),
+    notificationId: String(r.notification_id),
+    userId: String(r.user_id),
+    readAt: String(r.read_at || ""),
+  };
+}
+
 export function ClubProvider({ children }: { children: React.ReactNode }) {
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -298,6 +485,12 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   const [surveyQuestions, setSurveyQuestions] = useState<SurveyQuestion[]>(
     INITIAL_SURVEY_QUESTIONS
   );
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [pollVotes, setPollVotes] = useState<PollVote[]>([]);
+  const [notifications, setNotifications] = useState<ClubNotification[]>([]);
+  const [notificationReads, setNotificationReads] = useState<
+    NotificationRead[]
+  >([]);
   const [imgbbApiKey, setImgbbApiKeyState] = useState<string>(
     process.env.NEXT_PUBLIC_IMGBB_API_KEY || ""
   );
@@ -307,6 +500,100 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   const [supabaseConnected, setSupabaseConnected] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
+  const refreshFromCloud = useCallback(async () => {
+    if (!isSupabaseConfigured()) return;
+    try {
+      const [
+        dbUsers,
+        dbSessions,
+        dbRatings,
+        dbDonations,
+        dbTx,
+        dbQs,
+        dbAnnouncements,
+        dbPollVotes,
+        dbNotifications,
+        dbNotificationReads,
+      ] = await Promise.all([
+        supabaseSelect<Record<string, unknown>>("sp_users"),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_sessions",
+          "select=*&order=created_at.desc"
+        ),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_ratings",
+          "select=*&order=created_at.desc"
+        ),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_donations",
+          "select=*&order=date.desc"
+        ),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_transactions",
+          "select=*&order=date.desc"
+        ),
+        supabaseSelect<SurveyQuestion>(
+          "sp_questions",
+          "select=*&order=number.asc"
+        ),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_announcements",
+          "select=*&order=is_pinned.desc,created_at.desc"
+        ),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_poll_votes",
+          "select=*&order=created_at.desc"
+        ),
+        supabaseSelect<Record<string, unknown>>(
+          "sp_notifications",
+          "select=*&order=created_at.desc"
+        ),
+        supabaseSelect<Record<string, unknown>>("sp_notification_reads"),
+      ]);
+
+      if (dbUsers) {
+        setSupabaseConnected(true);
+        const mappedUsers = dbUsers.map(mapUserFromDb);
+        if (!mappedUsers.some((u) => u.role === "admin")) {
+          mappedUsers.unshift(INITIAL_USERS[0]);
+          await supabaseUpsert("sp_users", mapUserToDb(INITIAL_USERS[0]));
+        }
+        setUsers(mappedUsers);
+
+        // If the currently signed-in member was removed by Admin, sign them out immediately
+        setCurrentUserId((prevId) => {
+          if (prevId && !mappedUsers.some((u) => u.id === prevId)) {
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("sp_auth_authenticated");
+              localStorage.setItem(STORAGE_KEYS.CURRENT_USER_ID, "null");
+            }
+            return null;
+          }
+          return prevId;
+        });
+      }
+      if (dbSessions) setSessions(dbSessions.map(mapSessionFromDb));
+      if (dbRatings) setRatings(dbRatings.map(mapRatingFromDb));
+      if (dbDonations) setDonations(dbDonations.map(mapDonationFromDb));
+      if (dbTx) setTransactions(dbTx.map(mapTxFromDb));
+      if (dbQs && dbQs.length === 25) setSurveyQuestions(dbQs);
+      if (dbAnnouncements) {
+        setAnnouncements(dbAnnouncements.map(mapAnnouncementFromDb));
+      }
+      if (dbPollVotes) setPollVotes(dbPollVotes.map(mapPollVoteFromDb));
+      if (dbNotifications) {
+        setNotifications(dbNotifications.map(mapNotificationFromDb));
+      }
+      if (dbNotificationReads) {
+        setNotificationReads(
+          dbNotificationReads.map(mapNotificationReadFromDb)
+        );
+      }
+    } catch (e) {
+      console.warn("Cloud refresh error:", e);
+    }
+  }, []);
+
   // 1. Load from localStorage & sync from Supabase if configured
   useEffect(() => {
     async function initStore() {
@@ -315,7 +602,8 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         const savedCurrentId = localStorage.getItem(
           STORAGE_KEYS.CURRENT_USER_ID
         );
-        const isAuthenticated = localStorage.getItem("sp_auth_authenticated") === "true";
+        const isAuthenticated =
+          localStorage.getItem("sp_auth_authenticated") === "true";
         const savedSessions = localStorage.getItem(STORAGE_KEYS.SESSIONS);
         const savedRatings = localStorage.getItem(STORAGE_KEYS.RATINGS);
         const savedDonations = localStorage.getItem(STORAGE_KEYS.DONATIONS);
@@ -323,6 +611,16 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
           STORAGE_KEYS.TRANSACTIONS
         );
         const savedQuestions = localStorage.getItem(STORAGE_KEYS.QUESTIONS);
+        const savedAnnouncements = localStorage.getItem(
+          STORAGE_KEYS.ANNOUNCEMENTS
+        );
+        const savedPollVotes = localStorage.getItem(STORAGE_KEYS.POLL_VOTES);
+        const savedNotifications = localStorage.getItem(
+          STORAGE_KEYS.NOTIFICATIONS
+        );
+        const savedNotificationReads = localStorage.getItem(
+          STORAGE_KEYS.NOTIFICATION_READS
+        );
         const savedImgbb = localStorage.getItem(STORAGE_KEYS.IMGBB_KEY);
         const savedBrevo = localStorage.getItem(STORAGE_KEYS.BREVO_KEY);
 
@@ -354,51 +652,21 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         if (savedDonations) setDonations(JSON.parse(savedDonations));
         if (savedTransactions) setTransactions(JSON.parse(savedTransactions));
         if (savedQuestions) setSurveyQuestions(JSON.parse(savedQuestions));
+        if (savedAnnouncements) {
+          setAnnouncements(JSON.parse(savedAnnouncements));
+        }
+        if (savedPollVotes) setPollVotes(JSON.parse(savedPollVotes));
+        if (savedNotifications) {
+          setNotifications(JSON.parse(savedNotifications));
+        }
+        if (savedNotificationReads) {
+          setNotificationReads(JSON.parse(savedNotificationReads));
+        }
         if (savedImgbb) setImgbbApiKeyState(savedImgbb);
         if (savedBrevo) setBrevoApiKeyState(savedBrevo);
 
         // Fetch live data from Supabase if NEXT_PUBLIC_SUPABASE_URL is configured
-        if (isSupabaseConfigured()) {
-          const [dbUsers, dbSessions, dbRatings, dbDonations, dbTx, dbQs] =
-            await Promise.all([
-              supabaseSelect<Record<string, unknown>>("sp_users"),
-              supabaseSelect<Record<string, unknown>>(
-                "sp_sessions",
-                "select=*&order=created_at.desc"
-              ),
-              supabaseSelect<Record<string, unknown>>(
-                "sp_ratings",
-                "select=*&order=created_at.desc"
-              ),
-              supabaseSelect<Record<string, unknown>>(
-                "sp_donations",
-                "select=*&order=date.desc"
-              ),
-              supabaseSelect<Record<string, unknown>>(
-                "sp_transactions",
-                "select=*&order=date.desc"
-              ),
-              supabaseSelect<SurveyQuestion>(
-                "sp_questions",
-                "select=*&order=number.asc"
-              ),
-            ]);
-
-          if (dbUsers) {
-            setSupabaseConnected(true);
-            const mappedUsers = dbUsers.map(mapUserFromDb);
-            if (!mappedUsers.some((u) => u.role === "admin")) {
-              mappedUsers.unshift(INITIAL_USERS[0]);
-              await supabaseUpsert("sp_users", mapUserToDb(INITIAL_USERS[0]));
-            }
-            setUsers(mappedUsers);
-          }
-          if (dbSessions) setSessions(dbSessions.map(mapSessionFromDb));
-          if (dbRatings) setRatings(dbRatings.map(mapRatingFromDb));
-          if (dbDonations) setDonations(dbDonations.map(mapDonationFromDb));
-          if (dbTx) setTransactions(dbTx.map(mapTxFromDb));
-          if (dbQs && dbQs.length === 25) setSurveyQuestions(dbQs);
-        }
+        await refreshFromCloud();
       } catch (e) {
         console.error("Failed to initialize state:", e);
       } finally {
@@ -407,7 +675,26 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     }
 
     initStore();
-  }, []);
+  }, [refreshFromCloud]);
+
+  // Auto-refresh when returning to the tab / mobile PWA after >15 seconds
+  useEffect(() => {
+    if (!hydrated || !isSupabaseConfigured()) return;
+    let lastSync = Date.now();
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastSync > 15000
+      ) {
+        lastSync = Date.now();
+        void refreshFromCloud();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [hydrated, refreshFromCloud]);
 
   // Persist to localStorage for instant offline / mobile caching
   useEffect(() => {
@@ -428,6 +715,19 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       STORAGE_KEYS.QUESTIONS,
       JSON.stringify(surveyQuestions)
     );
+    localStorage.setItem(
+      STORAGE_KEYS.ANNOUNCEMENTS,
+      JSON.stringify(announcements)
+    );
+    localStorage.setItem(STORAGE_KEYS.POLL_VOTES, JSON.stringify(pollVotes));
+    localStorage.setItem(
+      STORAGE_KEYS.NOTIFICATIONS,
+      JSON.stringify(notifications)
+    );
+    localStorage.setItem(
+      STORAGE_KEYS.NOTIFICATION_READS,
+      JSON.stringify(notificationReads)
+    );
     if (imgbbApiKey) {
       localStorage.setItem(STORAGE_KEYS.IMGBB_KEY, imgbbApiKey);
     }
@@ -443,6 +743,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     donations,
     transactions,
     surveyQuestions,
+    announcements,
+    pollVotes,
+    notifications,
+    notificationReads,
     imgbbApiKey,
     brevoApiKey,
   ]);
@@ -1095,15 +1399,18 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
-  const topUpMemberTokens = (
+  const customizeMemberTokens = (
     memberId: string,
-    amount: number,
-    reason?: string
+    params: {
+      mode: "add" | "deduct" | "set";
+      amount: number;
+      reason?: string;
+    }
   ) => {
     if (!currentUser || currentUser.role !== "admin") {
       return {
         success: false,
-        message: "Only Admin can top up member tokens.",
+        message: "Only Admin can customize member balances.",
       };
     }
 
@@ -1112,33 +1419,495 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       return { success: false, message: "Member not found." };
     }
 
+    const parsedAmount = Number(params.amount);
+    if (!Number.isFinite(parsedAmount)) {
+      return { success: false, message: "Please enter a valid BDT amount." };
+    }
+
+    if (
+      (params.mode === "add" || params.mode === "deduct") &&
+      parsedAmount <= 0
+    ) {
+      return {
+        success: false,
+        message: "Amount must be greater than 0 TK.",
+      };
+    }
+
+    const previousTokens = Number(member.tokens.toFixed(2));
+    let nextTokens = previousTokens;
+    if (params.mode === "add") {
+      nextTokens = Number((previousTokens + parsedAmount).toFixed(2));
+    } else if (params.mode === "deduct") {
+      nextTokens = Number((previousTokens - parsedAmount).toFixed(2));
+    } else {
+      nextTokens = Number(parsedAmount.toFixed(2));
+    }
+
+    const delta = Number((nextTokens - previousTokens).toFixed(2));
+    if (delta === 0) {
+      return {
+        success: false,
+        message: `${member.name}'s balance is already ${previousTokens.toFixed(2)} TK.`,
+      };
+    }
+
     const nextU: User = {
       ...member,
-      tokens: Number((member.tokens + amount).toFixed(2)),
+      tokens: nextTokens,
     };
 
-    setUsers((prev) => prev.map((u) => (u.id === memberId ? nextU : u)));
+    const txType: TokenTransaction["type"] =
+      params.mode === "set"
+        ? "admin_adjustment"
+        : delta > 0
+        ? "admin_topup"
+        : "admin_deduction";
+
+    const cleanReason = params.reason?.trim();
+    const signedDelta =
+      delta > 0 ? `+${delta.toFixed(2)}` : `${delta.toFixed(2)}`;
+    const defaultDescription =
+      params.mode === "set"
+        ? `Admin Customized Balance (${previousTokens.toFixed(2)} → ${nextTokens.toFixed(2)} TK)`
+        : delta > 0
+        ? `Admin Added ${signedDelta} TK`
+        : `Admin Deducted ${signedDelta} TK`;
 
     const tx: TokenTransaction = {
-      id: `tx-topup-${Date.now()}`,
+      id: `tx-bal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       memberId: member.id,
       memberName: member.name,
-      amount,
-      type: "admin_topup",
-      description: reason || `Admin Token Top-Up (+${amount} TK)`,
+      amount: delta,
+      type: txType,
+      description: cleanReason
+        ? `${cleanReason} (${signedDelta} TK)`
+        : defaultDescription,
       date: new Date().toISOString().split("T")[0],
     };
 
+    const balanceNotif: ClubNotification = {
+      id: `notif-bal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      recipientId: member.id,
+      type: "balance",
+      title: `Wallet Balance Updated (${signedDelta} TK)`,
+      message: `${
+        cleanReason ? `${cleanReason} • ` : ""
+      }Your balance changed from ${previousTokens.toFixed(2)} TK to ${nextTokens.toFixed(2)} TK.`,
+      link: "/",
+      createdAt: new Date().toISOString(),
+    };
+
+    setUsers((prev) => prev.map((u) => (u.id === memberId ? nextU : u)));
     setTransactions((prev) => [tx, ...prev]);
+    setNotifications((prev) => [balanceNotif, ...prev]);
 
     void supabaseUpsert("sp_users", mapUserToDb(nextU));
     void supabaseUpsert("sp_transactions", mapTxToDb(tx));
+    void supabaseUpsert("sp_notifications", mapNotificationToDb(balanceNotif));
 
     return {
       success: true,
-      message: `Added ${amount} TK tokens to ${member.name}'s wallet.`,
+      message: `Updated ${member.name}'s wallet: ${previousTokens.toFixed(2)} TK → ${nextTokens.toFixed(2)} TK (${signedDelta} TK).`,
     };
   };
+
+  const topUpMemberTokens = (
+    memberId: string,
+    amount: number,
+    reason?: string
+  ) => {
+    if (amount < 0) {
+      return customizeMemberTokens(memberId, {
+        mode: "deduct",
+        amount: Math.abs(amount),
+        reason,
+      });
+    }
+    return customizeMemberTokens(memberId, {
+      mode: "add",
+      amount,
+      reason,
+    });
+  };
+
+  const removeMember = (memberId: string) => {
+    if (!currentUser || currentUser.role !== "admin") {
+      return {
+        success: false,
+        message: "Only Admin can remove users.",
+      };
+    }
+
+    const member = users.find((u) => u.id === memberId);
+    if (!member) {
+      return { success: false, message: "User not found." };
+    }
+    if (member.role === "admin") {
+      return {
+        success: false,
+        message: "Admin account cannot be removed.",
+      };
+    }
+
+    setUsers((prev) => prev.filter((u) => u.id !== memberId));
+    void supabaseDeleteById("sp_users", memberId);
+
+    return {
+      success: true,
+      message: `${member.name} (${member.email}) has been permanently removed from ShuttlePulse.`,
+    };
+  };
+
+  const createAnnouncement = async (input: {
+    type: AnnouncementType;
+    title: string;
+    body: string;
+    options?: string[];
+    allowMultiple?: boolean;
+    isPinned?: boolean;
+    closesAt?: string;
+    sendEmail?: boolean;
+    testEmailToAdminOnly?: boolean;
+  }) => {
+    if (!currentUser || currentUser.role !== "admin") {
+      return {
+        success: false,
+        message: "Only Admin can create notices or polls.",
+      };
+    }
+
+    const cleanTitle = input.title.trim();
+    const cleanBody = input.body.trim();
+
+    if (!cleanTitle) {
+      return {
+        success: false,
+        message: "Please enter a title.",
+      };
+    }
+
+    let pollOptions: PollOption[] = [];
+    if (input.type === "poll") {
+      const cleaned = (input.options || [])
+        .map((o) => o.trim())
+        .filter((o) => o.length > 0);
+      if (cleaned.length < 2) {
+        return {
+          success: false,
+          message: "A poll must have at least 2 options.",
+        };
+      }
+      pollOptions = cleaned.map((text, idx) => ({
+        id: `opt-${idx + 1}-${Date.now().toString(36)}`,
+        text,
+      }));
+    }
+
+    const nowIso = new Date().toISOString();
+    const annId = `ann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+    const newAnnouncement: Announcement = {
+      id: annId,
+      type: input.type,
+      title: cleanTitle,
+      body: cleanBody,
+      options: pollOptions,
+      allowMultiple: input.type === "poll" ? Boolean(input.allowMultiple) : false,
+      isPinned: Boolean(input.isPinned),
+      isClosed: false,
+      closesAt: input.closesAt?.trim() || undefined,
+      createdBy: currentUser.name || "Admin",
+      createdAt: nowIso,
+    };
+
+    const notifId = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newNotification: ClubNotification = {
+      id: notifId,
+      recipientId: "all",
+      type: input.type,
+      title:
+        input.type === "poll"
+          ? `New Poll: ${cleanTitle}`
+          : `New Notice: ${cleanTitle}`,
+      message:
+        cleanBody ||
+        (input.type === "poll"
+          ? `Vote now across ${pollOptions.length} options.`
+          : "Tap to read the full club announcement."),
+      link: `/announcements?id=${annId}`,
+      announcementId: annId,
+      createdAt: nowIso,
+    };
+
+    const adminRead: NotificationRead = {
+      id: `${notifId}__${currentUser.id}`,
+      notificationId: notifId,
+      userId: currentUser.id,
+      readAt: nowIso,
+    };
+
+    setAnnouncements((prev) =>
+      [newAnnouncement, ...prev].sort((a, b) => {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+        return b.createdAt.localeCompare(a.createdAt);
+      })
+    );
+    setNotifications((prev) => [newNotification, ...prev]);
+    setNotificationReads((prev) => [adminRead, ...prev]);
+
+    await Promise.all([
+      supabaseUpsert("sp_announcements", mapAnnouncementToDb(newAnnouncement)),
+      supabaseUpsert("sp_notifications", mapNotificationToDb(newNotification)),
+      supabaseUpsert(
+        "sp_notification_reads",
+        mapNotificationReadToDb(adminRead)
+      ),
+    ]);
+
+    let emailResult: EmailBroadcastResult | undefined;
+    if (input.sendEmail !== false) {
+      try {
+        const res = await fetch("/api/announcements/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            announcementId: newAnnouncement.id,
+            type: newAnnouncement.type,
+            title: newAnnouncement.title,
+            body: newAnnouncement.body,
+            options: newAnnouncement.options.map((o) => o.text),
+            closesAt: newAnnouncement.closesAt,
+            createdBy: newAnnouncement.createdBy,
+            testAdminOnly: Boolean(input.testEmailToAdminOnly),
+            adminEmail: currentUser.email,
+          }),
+        });
+        const data = await res.json();
+        emailResult = {
+          sentCount: Number(data?.sentCount ?? 0),
+          failedCount: Number(data?.failedCount ?? 0),
+          totalRecipients: Number(data?.totalRecipients ?? 0),
+          message:
+            data?.message ||
+            (res.ok
+              ? "Email notifications dispatched."
+              : "Announcement posted, but email delivery failed."),
+        };
+      } catch {
+        emailResult = {
+          sentCount: 0,
+          failedCount: 0,
+          totalRecipients: 0,
+          message:
+            "Announcement posted, but email notification request could not be completed.",
+        };
+      }
+    }
+
+    const baseMsg =
+      input.type === "poll"
+        ? "Poll published to Announcements & in-app Notifications!"
+        : "Notice published to Announcements & in-app Notifications!";
+
+    return {
+      success: true,
+      message: emailResult ? `${baseMsg} ${emailResult.message}` : baseMsg,
+      announcement: newAnnouncement,
+      emailResult,
+    };
+  };
+
+  const toggleAnnouncementPin = (announcementId: string) => {
+    if (!currentUser || currentUser.role !== "admin") {
+      return { success: false, message: "Only Admin can pin announcements." };
+    }
+    const existing = announcements.find((a) => a.id === announcementId);
+    if (!existing) {
+      return { success: false, message: "Announcement not found." };
+    }
+    const updated: Announcement = {
+      ...existing,
+      isPinned: !existing.isPinned,
+    };
+    setAnnouncements((prev) =>
+      prev
+        .map((a) => (a.id === announcementId ? updated : a))
+        .sort((a, b) => {
+          if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+          return b.createdAt.localeCompare(a.createdAt);
+        })
+    );
+    void supabaseUpsert("sp_announcements", mapAnnouncementToDb(updated));
+    return {
+      success: true,
+      message: updated.isPinned ? "Pinned to top." : "Unpinned.",
+    };
+  };
+
+  const togglePollClosed = (announcementId: string) => {
+    if (!currentUser || currentUser.role !== "admin") {
+      return { success: false, message: "Only Admin can close or reopen polls." };
+    }
+    const existing = announcements.find((a) => a.id === announcementId);
+    if (!existing) {
+      return { success: false, message: "Poll not found." };
+    }
+    const updated: Announcement = {
+      ...existing,
+      isClosed: !existing.isClosed,
+    };
+    setAnnouncements((prev) =>
+      prev.map((a) => (a.id === announcementId ? updated : a))
+    );
+    void supabaseUpsert("sp_announcements", mapAnnouncementToDb(updated));
+    return {
+      success: true,
+      message: updated.isClosed ? "Poll closed." : "Poll reopened for voting.",
+    };
+  };
+
+  const deleteAnnouncement = (announcementId: string) => {
+    if (!currentUser || currentUser.role !== "admin") {
+      return {
+        success: false,
+        message: "Only Admin can delete announcements.",
+      };
+    }
+    setAnnouncements((prev) => prev.filter((a) => a.id !== announcementId));
+    setPollVotes((prev) =>
+      prev.filter((v) => v.announcementId !== announcementId)
+    );
+    setNotifications((prev) =>
+      prev.filter((n) => n.announcementId !== announcementId)
+    );
+    void supabaseDeleteById("sp_announcements", announcementId);
+    return {
+      success: true,
+      message: "Announcement removed.",
+    };
+  };
+
+  const castPollVote = (announcementId: string, optionIds: string[]) => {
+    if (!currentUser) {
+      return { success: false, message: "Please sign in to vote." };
+    }
+    const poll = announcements.find(
+      (a) => a.id === announcementId && a.type === "poll"
+    );
+    if (!poll) {
+      return { success: false, message: "Poll not found." };
+    }
+    const isExpired =
+      Boolean(poll.closesAt) &&
+      new Date(poll.closesAt as string).getTime() < Date.now();
+    if (poll.isClosed || isExpired) {
+      return { success: false, message: "This poll is closed for voting." };
+    }
+
+    const validIds = new Set(poll.options.map((o) => o.id));
+    const uniqueChosen = Array.from(
+      new Set(optionIds.filter((id) => validIds.has(id)))
+    );
+    if (uniqueChosen.length === 0) {
+      return { success: false, message: "Select at least one option to vote." };
+    }
+    const finalOptionIds = poll.allowMultiple
+      ? uniqueChosen
+      : [uniqueChosen[0]];
+
+    const vote: PollVote = {
+      id: `vote-${announcementId}-${currentUser.id}`,
+      announcementId,
+      memberId: currentUser.id,
+      memberName: currentUser.name,
+      optionIds: finalOptionIds,
+      createdAt: new Date().toISOString(),
+    };
+
+    setPollVotes((prev) => {
+      const withoutPrev = prev.filter(
+        (v) =>
+          !(v.announcementId === announcementId && v.memberId === currentUser.id)
+      );
+      return [vote, ...withoutPrev];
+    });
+
+    void supabaseUpsert("sp_poll_votes", mapPollVoteToDb(vote));
+
+    return {
+      success: true,
+      message: "Your vote has been recorded!",
+    };
+  };
+
+  const userNotifications = useMemo(() => {
+    if (!currentUser) return [];
+    return notifications
+      .filter(
+        (n) => n.recipientId === "all" || n.recipientId === currentUser.id
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [notifications, currentUser]);
+
+  const readNotificationIdSet = useMemo(() => {
+    if (!currentUser) return new Set<string>();
+    return new Set(
+      notificationReads
+        .filter((r) => r.userId === currentUser.id)
+        .map((r) => r.notificationId)
+    );
+  }, [notificationReads, currentUser]);
+
+  const isNotificationRead = useCallback(
+    (notificationId: string) => readNotificationIdSet.has(notificationId),
+    [readNotificationIdSet]
+  );
+
+  const unreadNotificationCount = useMemo(() => {
+    if (!currentUser) return 0;
+    return userNotifications.filter((n) => !readNotificationIdSet.has(n.id))
+      .length;
+  }, [userNotifications, readNotificationIdSet, currentUser]);
+
+  const markNotificationRead = useCallback(
+    (notificationId: string) => {
+      if (!currentUser) return;
+      if (readNotificationIdSet.has(notificationId)) return;
+      const readRecord: NotificationRead = {
+        id: `${notificationId}__${currentUser.id}`,
+        notificationId,
+        userId: currentUser.id,
+        readAt: new Date().toISOString(),
+      };
+      setNotificationReads((prev) => [readRecord, ...prev]);
+      void supabaseUpsert(
+        "sp_notification_reads",
+        mapNotificationReadToDb(readRecord)
+      );
+    },
+    [currentUser, readNotificationIdSet]
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    if (!currentUser) return;
+    const unread = userNotifications.filter(
+      (n) => !readNotificationIdSet.has(n.id)
+    );
+    if (unread.length === 0) return;
+    const nowIso = new Date().toISOString();
+    const newRecords: NotificationRead[] = unread.map((n) => ({
+      id: `${n.id}__${currentUser.id}`,
+      notificationId: n.id,
+      userId: currentUser.id,
+      readAt: nowIso,
+    }));
+    setNotificationReads((prev) => [...newRecords, ...prev]);
+    void supabaseUpsert(
+      "sp_notification_reads",
+      newRecords.map(mapNotificationReadToDb)
+    );
+  }, [currentUser, userNotifications, readNotificationIdSet]);
 
   return (
     <ClubContext.Provider
@@ -1151,11 +1920,19 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         donations,
         transactions,
         surveyQuestions,
+        announcements,
+        pollVotes,
+        notifications,
+        notificationReads,
+        userNotifications,
+        unreadNotificationCount,
+        isNotificationRead,
         imgbbApiKey,
         setImgbbApiKey,
         brevoApiKey,
         setBrevoApiKey,
         supabaseConnected,
+        refreshFromCloud,
         login,
         logout,
         registerMember,
@@ -1170,6 +1947,15 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         updateManualDonation,
         deleteManualDonation,
         topUpMemberTokens,
+        customizeMemberTokens,
+        removeMember,
+        createAnnouncement,
+        toggleAnnouncementPin,
+        togglePollClosed,
+        deleteAnnouncement,
+        castPollVote,
+        markNotificationRead,
+        markAllNotificationsRead,
       }}
     >
       {children}

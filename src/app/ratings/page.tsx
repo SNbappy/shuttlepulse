@@ -200,8 +200,8 @@ export default function WeeklyRatingsPage() {
 
   return (
     <div className="animate-fade-up mx-auto max-w-3xl px-4 pt-4 pb-10 space-y-4">
-      {/* Clean Single-Line Header Row with (i) Guide Button */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Clean Responsive Header Row with (i) Guide Button */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
             Weekly Survey
@@ -411,14 +411,14 @@ export default function WeeklyRatingsPage() {
             this weekly rating is final and cannot be changed.
           </div>
 
-          {/* 5 Category Step Tabs */}
-          <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">
+          {/* 5 Category Step Tabs (Horizontal Scroll on Narrow Mobile, 5-Col on SM+) */}
+          <div className="flex sm:grid sm:grid-cols-5 gap-1 overflow-x-auto no-scrollbar rounded-xl bg-slate-100 p-1">
             {CATEGORIES.map((cat, idx) => (
               <button
                 key={cat.label}
                 type="button"
                 onClick={() => setActiveCategoryIdx(idx)}
-                className={`whitespace-nowrap rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                className={`shrink-0 flex-1 min-h-[34px] whitespace-nowrap rounded-lg px-2.5 sm:px-1 py-1.5 text-[11px] font-semibold transition ${
                   activeCategoryIdx === idx
                     ? "bg-emerald-600 text-white shadow-sm"
                     : "text-slate-500 hover:text-slate-800"

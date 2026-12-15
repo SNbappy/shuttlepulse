@@ -105,9 +105,71 @@ export interface TokenTransaction {
   memberId: string;
   memberName: string;
   amount: number; // negative for deduction, positive for initial/topup
-  type: "initial_grant" | "shuttle_deduction" | "admin_topup";
+  type:
+    | "initial_grant"
+    | "shuttle_deduction"
+    | "admin_topup"
+    | "admin_deduction"
+    | "admin_adjustment";
   description: string;
   date: string;
+}
+
+export type AnnouncementType = "notice" | "poll";
+
+export interface PollOption {
+  id: string;
+  text: string;
+}
+
+export interface Announcement {
+  id: string;
+  type: AnnouncementType;
+  title: string;
+  body: string;
+  options: PollOption[];
+  allowMultiple: boolean;
+  isPinned: boolean;
+  isClosed: boolean;
+  closesAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface PollVote {
+  id: string;
+  announcementId: string;
+  memberId: string;
+  memberName: string;
+  optionIds: string[];
+  createdAt: string;
+}
+
+export type NotificationType = "notice" | "poll" | "balance" | "system";
+
+export interface ClubNotification {
+  id: string;
+  recipientId: string; // "all" for club-wide, or specific user id
+  type: NotificationType;
+  title: string;
+  message: string;
+  link: string;
+  announcementId?: string;
+  createdAt: string;
+}
+
+export interface NotificationRead {
+  id: string;
+  notificationId: string;
+  userId: string;
+  readAt: string;
+}
+
+export interface EmailBroadcastResult {
+  sentCount: number;
+  failedCount: number;
+  totalRecipients: number;
+  message: string;
 }
 
 export interface CalendarWeekMeta {
